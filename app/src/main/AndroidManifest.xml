@@ -16,6 +16,12 @@
             </intent-filter>
         </activity>
 
+        <!-- CI 화면 캡처가 adb 로 일지 하루를 연다 (날짜는 extra date) -->
+        <activity
+            android:name=".JournalActivity"
+            android:exported="true"
+            android:parentActivityName=".MainActivity" />
+
         <!-- CI 화면 캡처가 adb 로 이 화면을 바로 연다 (종목코드는 extra code) -->
         <activity
             android:name=".chart.ChartActivity"

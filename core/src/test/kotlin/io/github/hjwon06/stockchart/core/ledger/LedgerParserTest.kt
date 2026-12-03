@@ -93,6 +93,18 @@ class LedgerParserTest {
     }
 
     @Test
+    fun todayRulePassedNullOrMissingIsNull() {
+        fun session(rule: String) =
+            """{"session":"am","status":"done","candidates":1,"ai":{}$rule,"orders":[],"rejections":[]}"""
+        val json = """{"as_of":"X","date":"2026-12-03","sessions":[${session(""","rule_passed":null""")},${session("")},${session(""","rule_passed":0""")},${session(""","rule_passed":3""")}]}"""
+        val rules = LedgerParser.parseToday(json).sessions.map { it.rulePassed }
+        assertEquals(listOf(null, null, 0L, 3L), rules)
+        // 문자열은 정수가 아니니 null 로 뭉개지 않고 거절한다
+        val msg = message { LedgerParser.parseToday(json.replace(""""rule_passed":3""", """"rule_passed":"3"""")) }
+        assertTrue("rule_passed" in msg, msg)
+    }
+
+    @Test
     fun holdingsBooksAndJournalsParse() {
         val holdings = LedgerParser.parseHoldings(
             """{"as_of":"X","book":"ai","synced_at":"S","cash":100,"items":[{"code":"1","name":"n","qty":3,"avg":10,"price":11,"pnl_pct":10.0,"days_held":2,"stop_price":9,"sell_by":"2026-12-08","take_profit_done":true,"take_profit_price":12}]}""",

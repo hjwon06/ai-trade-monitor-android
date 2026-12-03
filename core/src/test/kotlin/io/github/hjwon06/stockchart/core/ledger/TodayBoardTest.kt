@@ -108,6 +108,54 @@ class TodayBoardTest {
         assertEquals(1200, r.remainingWon)
     }
 
+    // --- 회차 매수 수 · 보유 수익률 반올림 ---
+
+    private fun order(strategy: String, side: Side, status: String, code: String = "A") =
+        Order(strategy, code, "이름", side, 1, status, "decision")
+
+    private fun boardWith(sessions: List<Session>, items: List<Holding> = emptyList()): TodayBoard {
+        val b = Books("2026-12-04T06:00:00+09:00", "x", 1000, 10_000, listOf(book("ai")), emptyList())
+        return TodayBoard.build(
+            b,
+            TradeLog(b.asOf, emptyMap(), emptyList()),
+            SessionDay(b.asOf, "2026-12-03", sessions),
+            Holdings(b.asOf, "ai", b.asOf, 0, items),
+        )
+    }
+
+    @Test
+    fun boughtCountsOnlyAiFilledBuyOrders() {
+        val mixed = Session(
+            "am", "done", 10, mapOf("BUY" to 5), 4,
+            orders = listOf(
+                order("ai", Side.BUY, "filled", "A"),
+                order("ai", Side.BUY, "filled", "B"),
+                order("ai", Side.BUY, "rejected", "C"), // 미체결
+                order("ai", Side.SELL, "filled", "D"), // 매도
+                order("team", Side.BUY, "filled", "E"), // 다른 장부
+                order("rules", Side.BUY, "filled", "F"),
+                order("take_profit", Side.SELL, "filled", "G"),
+            ),
+            rejections = emptyList(),
+        )
+        val none = Session("pm", "done", 3, emptyMap(), null, listOf(order("team", Side.BUY, "filled")), emptyList())
+        val r = boardWith(listOf(mixed, none))
+        assertEquals(listOf(2L, 0L), r.sessions.map { it.bought })
+        assertEquals(7, r.sessions[0].orders.size) // 주문 목록은 그대로
+        assertEquals(5L, r.sessions[0].aiBuy)
+        assertNull(r.sessions[1].rulePassed)
+    }
+
+    @Test
+    fun holdingsPnlPctIsRoundedToTwoDecimalsFromAmounts() {
+        // 파일의 pnlPct(99.0)가 아니라 금액에서 다시 계산한다: (5-3)/3 = 66.666…
+        val up = boardWith(emptyList(), listOf(Holding("A", "a", 1, 3, 5, 99.0, 1, 2, "2026-12-08", false, 4)))
+        assertEquals(66.67, up.holdings.pnlPct, 0.0)
+        val down = boardWith(emptyList(), listOf(Holding("A", "a", 1, 3, 2, 99.0, 1, 2, "2026-12-08", false, 4)))
+        assertEquals(-33.33, down.holdings.pnlPct, 0.0)
+        assertEquals(0.0, boardWith(emptyList()).holdings.pnlPct, 0.0)
+    }
+
     @Test
     fun halfwayProgressAndEmptyBook() {
         val r = small(listOf(t(1, Side.BUY, 10, 1000, "2026-12-01"), t(2, Side.SELL, 10, 1500, "2026-12-02")))

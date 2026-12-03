@@ -28,11 +28,17 @@ import kotlin.math.abs
  */
 class MainActivity : AppCompatActivity() {
 
-    private enum class Tab(val extra: String) { TODAY("today"), HOLDINGS("holdings") }
+    private enum class Tab(val extra: String) {
+        TODAY("today"), STOCKS("stocks"), HOLDINGS("holdings"), JOURNAL("journal")
+    }
 
     private lateinit var status: TextView
     private lateinit var todayScreen: View
+    private lateinit var stocksScreen: View
     private lateinit var holdingsScreen: View
+    private lateinit var journalScreen: View
+    private lateinit var stockList: StockListScreen
+    private lateinit var journalList: JournalListScreen
     private lateinit var tabViews: Map<Tab, TextView>
     private var tab = Tab.TODAY
     private var loaded = false
@@ -43,10 +49,16 @@ class MainActivity : AppCompatActivity() {
 
         status = findViewById(R.id.status)
         todayScreen = findViewById(R.id.screen_today)
+        stocksScreen = findViewById(R.id.screen_stocks)
         holdingsScreen = findViewById(R.id.screen_holdings)
+        journalScreen = findViewById(R.id.screen_journal)
+        stockList = StockListScreen(this, stocksScreen)
+        journalList = JournalListScreen(this, journalScreen)
         tabViews = mapOf(
             Tab.TODAY to findViewById(R.id.tab_today),
+            Tab.STOCKS to findViewById(R.id.tab_stocks),
             Tab.HOLDINGS to findViewById(R.id.tab_holdings),
+            Tab.JOURNAL to findViewById(R.id.tab_journal),
         )
         tabViews.forEach { (t, v) -> v.setOnClickListener { select(t) } }
 
@@ -64,6 +76,8 @@ class MainActivity : AppCompatActivity() {
             val board = ledger.board
             bindToday(board, ledger)
             bindHoldings(board, ledger)
+            stockList.bind(ledger)
+            journalList.bind(ledger)
             loaded = true
             paint()
         }
@@ -92,7 +106,9 @@ class MainActivity : AppCompatActivity() {
         }
         status.visibility = if (loaded) View.GONE else View.VISIBLE
         todayScreen.visibility = if (loaded && tab == Tab.TODAY) View.VISIBLE else View.GONE
+        stocksScreen.visibility = if (loaded && tab == Tab.STOCKS) View.VISIBLE else View.GONE
         holdingsScreen.visibility = if (loaded && tab == Tab.HOLDINGS) View.VISIBLE else View.GONE
+        journalScreen.visibility = if (loaded && tab == Tab.JOURNAL) View.VISIBLE else View.GONE
     }
 
     // ---- 오늘 -------------------------------------------------------------------------------
@@ -121,7 +137,7 @@ class MainActivity : AppCompatActivity() {
         )
 
         bindRanking(board)
-        bindSessions(ledger)
+        bindSessions(board, ledger)
 
         val h = board.holdings
         findViewById<TextView>(R.id.holdings_card_title).text = getString(
@@ -156,12 +172,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun bindSessions(ledger: LedgerData) {
+    private fun bindSessions(board: TodayBoard, ledger: LedgerData) {
         val list = findViewById<ViewGroup>(R.id.session_list)
         list.removeAllViews()
         // 오더 줄은 AI 장부(실제 모의계좌)만. 가상 장부 이름이 아닌 strategy 는 강제 매도 주문이라 AI 장부 것이다.
         val virtual = ledger.books.strategies.map { it.name }.filter { it != AI_BOOK }.toSet()
-        ledger.today.sessions.forEach { s ->
+        ledger.today.sessions.forEachIndexed { i, s ->
             val view = LayoutInflater.from(this).inflate(R.layout.item_session, list, false)
             val orders = s.orders.filter { it.strategy !in virtual }
             view.findViewById<TextView>(R.id.session_name).text = sessionName(s)
@@ -170,7 +186,7 @@ class MainActivity : AppCompatActivity() {
                 PriceFormat.won(s.candidates),
                 PriceFormat.won(s.ai["BUY"] ?: 0L),
                 s.rulePassed?.let { PriceFormat.won(it) } ?: "-",
-                orders.count { it.side == Side.BUY },
+                board.sessions[i].bought,
             )
             val box = view.findViewById<ViewGroup>(R.id.session_orders)
             if (orders.isEmpty()) {
@@ -195,7 +211,7 @@ class MainActivity : AppCompatActivity() {
             text = getString(R.string.order_line, getString(if (buy) R.string.side_buy else R.string.side_sell), o.qty)
             setTextColor(ContextCompat.getColor(context, if (buy) R.color.price_up else R.color.price_down))
         }
-        row.findViewById<TextView>(R.id.order_reason).text = if (buy) "" else reasonLabel(o.source)
+        row.findViewById<TextView>(R.id.order_reason).text = if (buy) "" else SourceLabels.of(o.source)
         return row
     }
 
@@ -203,16 +219,6 @@ class MainActivity : AppCompatActivity() {
         "am" -> getString(R.string.session_am)
         "pm" -> getString(R.string.session_pm)
         else -> s.session
-    }
-
-    private fun reasonLabel(source: String): String = when (source) {
-        "decision" -> "판단"
-        "take_profit" -> "절반 익절"
-        "stop_loss" -> "손절"
-        "max_hold" -> "보유 기한"
-        "watch_stop" -> "감시 손절"
-        "breakeven" -> "본전 손절"
-        else -> source
     }
 
     // ---- 보유 -------------------------------------------------------------------------------
