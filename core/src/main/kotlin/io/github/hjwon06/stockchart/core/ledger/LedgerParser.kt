@@ -133,7 +133,7 @@ object LedgerParser {
                     status = o.str(f, "status", w),
                     candidates = o.long(f, "candidates", w),
                     ai = ai.keys.associateWith { ai.long(f, it, "$w.ai") },
-                    rulePassed = o.long(f, "rule_passed", w),
+                    rulePassed = o.longOrNull(f, "rule_passed", w),
                     orders = o.items(f, "orders", w) { x, xw ->
                         Order(
                             strategy = x.str(f, "strategy", xw),
@@ -203,6 +203,13 @@ object LedgerParser {
         val p = need(file, key, where) as? JsonPrimitive
         if (p == null || p is JsonNull || p.isString) fail(file, where, key, "정수여야 한다")
         return p.longOrNull ?: fail(file, where, key, "정수여야 한다: ${p.content}")
+    }
+
+    /** 칸이 없거나 null 이면 null. 계약상 null 을 허용하는 칸(rule_passed)에만 쓴다. */
+    private fun JsonObject.longOrNull(file: String, key: String, where: String): Long? {
+        val e = this[key] ?: return null
+        if (e is JsonNull) return null
+        return long(file, key, where)
     }
 
     private fun JsonObject.dbl(file: String, key: String, where: String): Double {

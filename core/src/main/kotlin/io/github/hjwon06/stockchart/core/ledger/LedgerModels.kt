@@ -84,7 +84,7 @@ data class Session(
     val status: String,
     val candidates: Long,
     val ai: Map<String, Long>,
-    val rulePassed: Long,
+    val rulePassed: Long?,
     val orders: List<Order>,
     val rejections: List<Rejection>,
 )

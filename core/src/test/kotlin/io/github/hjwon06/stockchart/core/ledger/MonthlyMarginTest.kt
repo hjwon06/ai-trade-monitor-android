@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.File
 
 class MonthlyMarginTest {
     private fun resource(name: String): String =
@@ -19,6 +20,8 @@ class MonthlyMarginTest {
 
     private val expected: JsonObject = Json.parseToJsonElement(resource("expected.json")).jsonObject
     private val trades = LedgerParser.parseTrades(resource("trades.json")).entries
+    private val books = LedgerParser.parseBooks(File("../app/src/main/assets/ledger/books.json").readText())
+    private val asOfMonth = expected.getValue("as_of").jsonPrimitive.content.substring(0, 7)
 
     private fun t(
         id: Long,
@@ -38,7 +41,8 @@ class MonthlyMarginTest {
         assertTrue(monthly.keys.containsAll(listOf("ai", "team", "rules", "ma_rule", "trend")))
         for ((book, rowsEl) in monthly) {
             val exp = rowsEl.jsonArray
-            val got = MonthlyMargin.compute(trades, book)
+            val start = books.strategies.single { it.name == book }.startDate
+            val got = MonthlyMargin.compute(trades, book, fromMonth = start, throughMonth = asOfMonth)
             assertEquals(exp.map { it.jsonObject.getValue("month").jsonPrimitive.content }, got.map { it.month }, "$book months")
             exp.forEachIndexed { i, el ->
                 val o = el.jsonObject
@@ -75,6 +79,14 @@ class MonthlyMarginTest {
         assertEquals(80, m[1].marginWon)
         assertEquals(1010, m[1].tradedWon)
         assertEquals(7.92, m[1].avgTradePct!!, 1e-9)
+    }
+
+    @Test
+    fun monthRangeFollowsFromAndThroughMonthWithZeroMonths() {
+        val rows = listOf(t(1, Side.BUY, 1, 100, "2026-10-05"), t(2, Side.SELL, 1, 110, "2026-10-06"))
+        val m = MonthlyMargin.compute(rows, "ai", fromMonth = "2026-09-01", throughMonth = "2026-12-04T06:44:56+09:00")
+        assertEquals(listOf("2026-09", "2026-10", "2026-11", "2026-12"), m.map { it.month })
+        assertEquals(listOf(0, 1, 0, 0), m.map { it.trades })
     }
 
     @Test

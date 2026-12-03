@@ -93,6 +93,15 @@ class EpisodesTest {
     }
 
     @Test
+    fun zeroPnlIsNotAWin() {
+        val e = Episodes.build(listOf(t(1, Side.BUY, 1, 100), t(2, Side.SELL, 1, 100))).single()
+        assertTrue(e.closed)
+        assertEquals(0, e.pnl)
+        assertFalse(e.won)
+        assertEquals(0, Episodes.summarize(listOf(e)).wins)
+    }
+
+    @Test
     fun halfTakeProfitLeavesEpisodeOpen() {
         val e = Episodes.build(
             listOf(

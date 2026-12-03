@@ -42,6 +42,9 @@ class DecisionLookupTest {
 
     @Test
     fun otherExitSourcesStillLookUpTheSellDecision() {
-        assertEquals(20L, lookup.find(t(Side.SELL, source = "take_profit"))!!.id)
+        for (s in listOf("take_profit", "stop_loss", "max_hold", "watch_stop", "breakeven")) {
+            assertNull(lookup.find(t(Side.SELL, source = s)), s)
+        }
+        assertEquals(20L, lookup.find(t(Side.SELL, source = "decision"))!!.id)
     }
 }

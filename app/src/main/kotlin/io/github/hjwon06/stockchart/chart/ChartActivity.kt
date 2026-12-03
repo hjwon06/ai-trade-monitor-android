@@ -1,6 +1,5 @@
 package io.github.hjwon06.stockchart.chart
 
-import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -31,11 +30,9 @@ import java.util.Locale
 class ChartActivity : AppCompatActivity() {
 
     private lateinit var chartView: ChartView
-    private lateinit var chips: Map<Period, TextView>
     private lateinit var replayNotice: TextView
     private lateinit var perfInfo: TextView
     private var summary: StockSummary? = null
-    private var period = Period.D
 
     private var clock: ReplayClock? = null
     private var perfRunning = false
@@ -54,16 +51,9 @@ class ChartActivity : AppCompatActivity() {
         replayNotice.visibility = View.GONE
         perfInfo.visibility = View.GONE
         findViewById<View>(R.id.replayButton).setOnClickListener { startReplay() }
-        chips = mapOf(
-            Period.D to findViewById(R.id.chip_day),
-            Period.W to findViewById(R.id.chip_week),
-            Period.M to findViewById(R.id.chip_month),
-        )
-        chips.forEach { (p, chip) -> chip.setOnClickListener { select(p) } }
-        paintChips()
 
-        // 밖(adb · 다른 앱)에서 온 값은 아는 종목코드일 때만 쓴다
-        val code = intent.getStringExtra(EXTRA_CODE)?.takeIf { it in StockRepository.CODES } ?: StockRepository.DEFAULT_CODE
+        // 밖(adb · 다른 앱)에서 온 값은 StockRepository 가 assets/ledger/candles 에 있는 코드인지 걸러 준다
+        val code = intent.getStringExtra(EXTRA_CODE) ?: DEFAULT_CODE
         lifecycleScope.launch {
             try {
                 summary = StockSummary(StockRepository(this@ChartActivity).load(code))
@@ -87,22 +77,14 @@ class ChartActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun select(p: Period) {
-        stopReplay()
-        period = p
-        paintChips()
-        if (summary != null) lifecycleScope.launch { show() }
-    }
-
+    /** 일봉만 보인다. */
     private suspend fun show() {
-        val requested = period
-        val candles = summary?.series?.candles?.get(requested) ?: return
+        val candles = summary?.series?.candles?.get(Period.D) ?: return
         val (ma5, ma20) = withContext(Dispatchers.Default) {
             val closes = LongArray(candles.size) { candles[it].close }
             MovingAverage.sma(closes, 5) to MovingAverage.sma(closes, 20)
         }
-        // 계산 중에 다른 칩이 눌렸으면 늦게 끝난 쪽은 버린다
-        if (requested == period) chartView.setData(candles, ma5, ma20)
+        chartView.setData(candles, ma5, ma20)
     }
 
     /** 일봉 마지막 [ReplayClock.BARS] 개를 [ReplayTape] 로 한 프레임씩 다시 튼다. 화면은 맨 오른쪽 봉을 따라간다. */
@@ -110,8 +92,6 @@ class ChartActivity : AppCompatActivity() {
         val daily = summary?.series?.candles?.get(Period.D) ?: return
         if (daily.isEmpty() || perfRunning) return
         stopReplay()
-        period = Period.D
-        paintChips()
         val tape = ReplayTape(daily, (daily.size - ReplayClock.BARS).coerceAtLeast(0))
         replayNotice.visibility = View.VISIBLE
         // 마지막 프레임은 원래 봉과 같아서, 끝나면 안내만 숨기면 실제 일봉 화면이 된다
@@ -230,21 +210,9 @@ class ChartActivity : AppCompatActivity() {
         }
     }
 
-    /** 선택된 칩은 진한 바탕에 흰 글자, 나머지는 흰 바탕에 보조색 글자. */
-    private fun paintChips() {
-        chips.forEach { (p, chip) ->
-            val on = p == period
-            chip.setBackgroundColor(
-                if (on) ContextCompat.getColor(this, R.color.text_primary) else Color.TRANSPARENT,
-            )
-            chip.setTextColor(
-                ContextCompat.getColor(this, if (on) R.color.surface else R.color.text_secondary),
-            )
-        }
-    }
-
     companion object {
         const val EXTRA_CODE = "code"
+        private const val DEFAULT_CODE = "005930"
         const val EXTRA_REPLAY = "replay"
         const val EXTRA_PERF = "perf"
 

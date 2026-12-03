@@ -37,22 +37,32 @@ class StockSummary(val series: StockSeries, frame: ReplayFrame? = null) {
 class StockRepository(context: Context) {
     private val assets = context.applicationContext.assets
 
+    /**
+     * 밖(인텐트)에서 온 code 가 assets/ledger/candles 에 있는 종목인지. 폴더 목록과 대조하므로
+     * 경로 조각("../x")이나 없는 코드는 false. 목록은 처음 한 번 IO 에서 읽는다.
+     */
+    suspend fun has(code: String): Boolean = code in codes()
+
     /** 자산 읽기 + 파싱. 메인 스레드에서 불러도 IO 디스패처로 옮겨 실행한다. */
     suspend fun load(code: String): StockSeries = withContext(Dispatchers.IO) {
-        require(code in CODES) { "모르는 종목코드: $code" }
-        val json = assets.open("candles/$code.json").bufferedReader().use { it.readText() }
+        require(code in codes()) { "모르는 종목코드: $code" }
+        val json = assets.open("$DIR/$code.json").bufferedReader().use { it.readText() }
         StockSeries.parse(json)
     }
 
-    suspend fun loadAll(): List<StockSeries> = CODES.map { load(it) }
+    private suspend fun codes(): Set<String> = withContext(Dispatchers.IO) {
+        known ?: assets.list(DIR).orEmpty()
+            .filter { it.endsWith(SUFFIX) }
+            .mapTo(HashSet()) { it.removeSuffix(SUFFIX) }
+            .also { known = it }
+    }
 
     companion object {
         const val DEFAULT_CODE = "005930"
+        private const val DIR = "ledger/candles"
+        private const val SUFFIX = ".json"
 
-        // docs/DATA.md 의 10종목, 시가총액 순
-        val CODES = listOf(
-            "005930", "000660", "373220", "207940", "005380",
-            "035420", "035720", "068270", "105560", "247540",
-        )
+        @Volatile
+        private var known: Set<String>? = null
     }
 }
