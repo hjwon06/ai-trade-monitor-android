@@ -1,10 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">주식 차트</string>
-    <string name="main_title">종목</string>
-    <string name="period_day">일</string>
-    <string name="period_week">주</string>
-    <string name="period_month">월</string>
+    <string name="app_name">AI 매매 관제</string>
+    <string name="main_title">AI 매매 관제</string>
+    <string name="tab_today">오늘</string>
+    <string name="tab_holdings">보유</string>
+    <string name="today_sub">모의투자 · %1$s 장 마감 기준</string>
+    <string name="margin_label">이번 달 마진 · 판 것만 · AI</string>
+    <string name="margin_target">목표 %1$s원 · 남은 %2$s원</string>
+    <string name="margin_trades">끝난 매매 %1$d번 · 평균 %2$s</string>
+    <string name="margin_trades_none">끝난 매매 %1$d번</string>
+    <string name="margin_others">다른 장부 %1$s</string>
+    <string name="rank_title">전략 순위 · 각자 시작일부터</string>
+    <string name="rank_start">%1$s 시작</string>
+    <string name="session_title">회차</string>
+    <string name="session_am">오전</string>
+    <string name="session_pm">오후</string>
+    <string name="session_funnel">후보 %1$s → AI 사자 %2$s → 규칙 통과 %3$s → 매수 %4$s</string>
+    <string name="session_no_orders">주문 없음</string>
+    <string name="order_line">%1$s %2$d주</string>
+    <string name="side_buy">매수</string>
+    <string name="side_sell">매도</string>
+    <string name="holdings_card">보유 %1$d종목 · 평가 %2$s원(%3$s)</string>
+    <string name="holdings_cash">예수금 %1$s원</string>
+    <string name="holdings_title">보유 감시</string>
+    <string name="holdings_total_label">보유 합계</string>
+    <string name="holdings_total_buy">매수금액 %1$s원</string>
+    <string name="holdings_total_eval">평가금액 %1$s원</string>
+    <string name="holdings_total_pnl">평가손익 %1$s원 (%2$s)</string>
+    <string name="holdings_empty">보유 종목이 없습니다</string>
+    <string name="holding_price">평단 %1$s → 현재 %2$s · %3$d주</string>
+    <string name="holding_sell_by">보유 기한 %1$s · %2$d일째</string>
+    <string name="meter_tp_done">익절함 · 본전 손절</string>
+    <string name="meter_stop">손절 %1$s</string>
+    <string name="meter_tp">익절 %1$s</string>
+    <string name="meter_desc">손절가 %1$s원, 평단 %2$s원, 현재가 %3$s원, 절반 익절가 %4$s원</string>
+    <string name="loading">불러오는 중</string>
+    <string name="load_ledger_failed">장부를 읽지 못했습니다</string>
     <string name="legend_ma5">5일선</string>
     <string name="legend_ma20">20일선</string>
     <string name="change_format">%1$s  %2$s</string>
@@ -12,5 +43,4 @@
     <string name="replay_notice">기록 재생 · 봉 안 움직임은 흉내</string>
     <string name="perf_info">시험 데이터 %1$s봉 · p50 %2$s ms · p95 %3$s ms</string>
     <string name="no_data">자료 없음</string>
-    <string name="load_failed">시세 파일을 읽지 못했습니다</string>
 </resources>

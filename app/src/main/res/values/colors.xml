@@ -6,8 +6,8 @@
     <color name="line">#E5E7EB</color>
     <color name="price_up">#C0392B</color>
     <color name="price_down">#2563EB</color>
-    <color name="ma5">#D97706</color>
-    <color name="ma20">#0F766E</color>
+    <color name="ma5">#333A45</color>
+    <color name="ma20">#9CA3AF</color>
     <color name="replay_up">#FBEAEA</color>
     <color name="replay_down">#EAF0FB</color>
 </resources>
