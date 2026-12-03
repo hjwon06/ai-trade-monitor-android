@@ -11,7 +11,8 @@ adb install -r apk/*.apk
 shot() { adb exec-out screencap -p > "screens/$1.png"; }
 size=$(adb shell wm size | tr -d '\r' | awk '/Physical/{print $3}')
 W=${size%x*}; H=${size#*x}
-up() { adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 400; sleep 2; }
+# 한 번 끌기는 느린 에뮬레이터에서 가끔 안 먹는다(run 14 오늘 탭) — 두 번 끈다
+up() { for _ in 1 2; do adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/2)) 500; sleep 1; done; sleep 1; }
 tab() { adb shell am start -S -W -n "$PKG/.MainActivity" --es tab "$1"; sleep 6; }
 
 tab today;    shot 01-today;    up; shot 01b-today-more
@@ -26,9 +27,10 @@ sleep 1.6; shot 06-crosshair; wait
 # 오른쪽으로 끌어 지난 봉을 본다 (처음 화면은 마지막 봉이 오른쪽 끝)
 adb shell input swipe $((W/4)) $((H/2)) $((W*3/4)) $((H/2)) 300
 sleep 2; shot 07-scrolled
-adb shell am start -W -n "$PKG/.chart.ChartActivity" --es code 005930 --ez replay true
+# -S 로 새로 띄운다: 같은 화면이 이미 떠 있으면 extra 가 안 들어간다(run 14 재생 · 성능 사진이 끌기 사진과 같았다)
+adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930 --ez replay true
 sleep 8; shot 08-replay
-adb shell am start -W -n "$PKG/.chart.ChartActivity" --ez perf true
+adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --ez perf true
 # 성능 시험은 가짜 봉 만들기 + 6초 스윕이라 오래 걸린다 — 결과 줄이 찍힐 때까지 기다린다(최대 90초)
 for _ in $(seq 1 45); do adb logcat -d -s StockChartPerf:I | grep -q "candles=" && break; sleep 2; done
 sleep 1; shot 09-perf
