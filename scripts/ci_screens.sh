@@ -24,6 +24,8 @@ sleep 2; shot 04-scrolled
 adb shell am start -W -n "$PKG/.chart.ChartActivity" --es code 005930 --ez replay true
 sleep 8; shot 05-replay
 adb shell am start -W -n "$PKG/.chart.ChartActivity" --ez perf true
-sleep 14; shot 06-perf
+# 성능 시험은 가짜 봉 만들기 + 6초 스윕이라 오래 걸린다 — 결과 줄이 찍힐 때까지 기다린다(최대 90초)
+for _ in $(seq 1 45); do adb logcat -d -s StockChartPerf:I | grep -q "candles=" && break; sleep 2; done
+sleep 1; shot 06-perf
 adb logcat -d -s StockChartPerf:I > screens/perf.log || true
 adb logcat -d '*:E' > screens/errors.log || true
