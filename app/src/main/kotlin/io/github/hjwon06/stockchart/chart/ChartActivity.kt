@@ -35,7 +35,8 @@ class ChartActivity : AppCompatActivity() {
         chips.forEach { (p, chip) -> chip.setOnClickListener { select(p) } }
         paintChips()
 
-        val code = intent.getStringExtra(EXTRA_CODE) ?: StockRepository.DEFAULT_CODE
+        // 밖(adb · 다른 앱)에서 온 값은 아는 종목코드일 때만 쓴다
+        val code = intent.getStringExtra(EXTRA_CODE)?.takeIf { it in StockRepository.CODES } ?: StockRepository.DEFAULT_CODE
         lifecycleScope.launch {
             try {
                 summary = StockSummary(StockRepository(this@ChartActivity).load(code))

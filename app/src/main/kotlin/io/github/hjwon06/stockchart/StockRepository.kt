@@ -29,6 +29,7 @@ class StockRepository(context: Context) {
 
     /** 자산 읽기 + 파싱. 메인 스레드에서 불러도 IO 디스패처로 옮겨 실행한다. */
     suspend fun load(code: String): StockSeries = withContext(Dispatchers.IO) {
+        require(code in CODES) { "모르는 종목코드: $code" }
         val json = assets.open("candles/$code.json").bufferedReader().use { it.readText() }
         StockSeries.parse(json)
     }

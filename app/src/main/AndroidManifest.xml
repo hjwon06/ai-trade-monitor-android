@@ -16,7 +16,7 @@
             </intent-filter>
         </activity>
 
-        <!-- CI 가 adb 로 직접 연다: am start -n .../.chart.ChartActivity --es code 005930 -->
+        <!-- CI 화면 캡처가 adb 로 이 화면을 바로 연다 (종목코드는 extra code) -->
         <activity
             android:name=".chart.ChartActivity"
             android:exported="true"
