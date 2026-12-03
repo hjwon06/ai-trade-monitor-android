@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# CI 에뮬레이터에서 앱 화면을 찍는다 — 화면 검증용(GitHub Actions screens 잡이 부른다)
+# 결과: screens/*.png · perf.log · errors.log (아티팩트 'screens')
+set -u
+PKG=io.github.hjwon06.stockchart
+mkdir -p screens
+adb wait-for-device
+adb shell settings put system screen_off_timeout 600000 || true
+adb install -r apk/*.apk
+shot() { adb exec-out screencap -p > "screens/$1.png"; }
+size=$(adb shell wm size | tr -d '\r' | awk '/Physical/{print $3}')
+W=${size%x*}; H=${size#*x}
+
+adb shell am start -W -n "$PKG/.MainActivity"
+sleep 6; shot 01-list
+adb shell am start -W -n "$PKG/.chart.ChartActivity" --es code 005930
+sleep 5; shot 02-chart
+# 길게 누르는 중에 찍는다 (십자선)
+adb shell input swipe $((W/2)) $((H/2)) $((W/2)) $((H/2)) 3000 &
+sleep 1.6; shot 03-crosshair; wait
+# 끌어서 넘긴다
+adb shell input swipe $((W*3/4)) $((H/2)) $((W/4)) $((H/2)) 300
+sleep 2; shot 04-scrolled
+adb shell am start -W -n "$PKG/.chart.ChartActivity" --es code 005930 --ez replay true
+sleep 8; shot 05-replay
+adb shell am start -W -n "$PKG/.chart.ChartActivity" --ez perf true
+sleep 14; shot 06-perf
+adb logcat -d -s StockChartPerf:I > screens/perf.log || true
+adb logcat -d '*:E' > screens/errors.log || true
