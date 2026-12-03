@@ -16,8 +16,16 @@
             layout="@layout/screen_today" />
 
         <include
+            android:id="@+id/screen_stocks"
+            layout="@layout/screen_stocks" />
+
+        <include
             android:id="@+id/screen_holdings"
             layout="@layout/screen_holdings" />
+
+        <include
+            android:id="@+id/screen_journal"
+            layout="@layout/screen_journal" />
 
         <TextView
             android:id="@+id/status"
@@ -51,6 +59,17 @@
             android:textSize="14sp" />
 
         <TextView
+            android:id="@+id/tab_stocks"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_tab_off"
+            android:gravity="center"
+            android:text="@string/tab_stocks"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
+
+        <TextView
             android:id="@+id/tab_holdings"
             android:layout_width="0dp"
             android:layout_height="56dp"
@@ -58,6 +77,17 @@
             android:background="@drawable/bg_tab_off"
             android:gravity="center"
             android:text="@string/tab_holdings"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/tab_journal"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_tab_off"
+            android:gravity="center"
+            android:text="@string/tab_journal"
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
     </LinearLayout>
