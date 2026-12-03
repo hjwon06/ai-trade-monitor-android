@@ -43,7 +43,7 @@
 - `stop_price` 손절가(평단 −3%, 절반 익절 뒤엔 평단), `take_profit_price` 절반 익절가(+5%), `sell_by` 보유 기한
 
 ### today.json — 마지막으로 끝난 거래일의 회차
-`{as_of, date, sessions[]}` — `{session, status, candidates, ai: {BUY: n, HOLD: n, SELL: n}, rule_passed, orders[], rejections[]}`
+`{as_of, date, sessions[]}` — `{session, status, candidates, ai: {BUY: n, HOLD: n, SELL: n}, rule_passed(없으면 null), orders[], rejections[]}`
 - `orders[]`: `{strategy, code, name, side, qty, status, source}` — 강제 매도 주문은 `strategy` 에 사유 이름이 들어간다
 - `rejections[]`: `{strategy, code, reason}` — 사유는 서버 원문(예: `10 held, limit 10`)
 
@@ -60,16 +60,18 @@
 - 수익률 = 손익 ÷ 매수액 합 × 100, 소수 둘째 자리
 - 이김 = 손익 > 0
 - 청산 = 마지막 매도 행 `source` 가 take_profit · stop_loss · max_hold · watch_stop · breakeven 이면 그것, `forced` 면 forced, 그 밖은 decision
+- **강제 청산** = source 가 take_profit · stop_loss · max_hold · watch_stop · breakeven · forced 인 매도. 규칙이 판 것이라 AI 판단이 없다
 - 기준값(12-04 06:43): AI 닫힌 묶음 152 · 이김 58 · 실현 손익 −2,608,682원 · 열린 8
 
 **한 달 마진(판 것만)** — 장부별 · 종목별 FIFO.
 - 매수 1건 = 묶음 1개, 원가 = 금액 + 수수료
 - 매도 1건의 주당 받은 몫 = (금액 − 수수료 − 세금) ÷ 주수. 오래된 묶음부터 채운다
 - 묶음이 다 팔린 매도일의 달이 그 묶음이 닫힌 달. 덜 팔린 묶음은 어디에도 안 넣는다
+- 달 목록 = 그 장부 시작일(books.json `strategies[].start_date`)의 달부터 as_of 의 달까지 빠짐없이. 거래 없는 달은 0 — 서버는 자산 기록이 있는 달을 다 낸다(예: 규칙 10 · 11월 0원 · 이동평균 12월 0원)
 - 달마다: trades = 닫힌 묶음 수(원가 > 0), margin_won = Σ(받은 몫 − 원가) 반올림, traded_won = Σ원가 반올림, avg_trade_pct = 묶음 수익률 평균(소수 둘째)
 - 반올림은 짝수 쪽(서버 파이썬 round 와 같음, Kotlin `kotlin.math.round`)
 - 기준값(12-04 06:43): AI 12월 +150,853원(10번)
 
-**판단 찾기** — 행 하나의 판단 = 같은 장부 · 종목 · 날짜 · (매수 → BUY, 매도 → SELL) 중 id 가 가장 큰 것. 강제 청산 매도에는 AI 판단이 없다.
+**판단 찾기** — 행 하나의 판단 = 같은 장부 · 종목 · 날짜 · (매수 → BUY, 매도 → SELL) 중 id 가 가장 큰 것. 강제 청산 매도(위 정의 6가지)는 그날 SELL 판단이 있어도 null — 서버 HUD 도 판단 매도일 때만 이유를 붙인다.
 
 이 규칙은 내보낸 묶음만으로 서버 값과 전부 같게 나오는 것을 파이썬으로 먼저 확인했다(월 마진 전 장부 · 전 달, AI 닫힌 152건 한 건씩, 차이 0).
