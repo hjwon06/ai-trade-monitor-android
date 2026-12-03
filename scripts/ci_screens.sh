@@ -18,8 +18,8 @@ sleep 5; shot 02-chart
 # 길게 누르는 중에 찍는다 (십자선)
 adb shell input swipe $((W/2)) $((H/2)) $((W/2)) $((H/2)) 3000 &
 sleep 1.6; shot 03-crosshair; wait
-# 끌어서 넘긴다
-adb shell input swipe $((W*3/4)) $((H/2)) $((W/4)) $((H/2)) 300
+# 오른쪽으로 끌어 지난 봉을 본다 (처음 화면은 마지막 봉이 오른쪽 끝)
+adb shell input swipe $((W/4)) $((H/2)) $((W*3/4)) $((H/2)) 300
 sleep 2; shot 04-scrolled
 adb shell am start -W -n "$PKG/.chart.ChartActivity" --es code 005930 --ez replay true
 sleep 8; shot 05-replay
