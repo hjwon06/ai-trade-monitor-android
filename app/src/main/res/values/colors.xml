@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surface">#FFFFFF</color>
+    <color name="text_primary">#1A1A2E</color>
+    <color name="text_secondary">#6B7280</color>
+    <color name="line">#E5E7EB</color>
+    <color name="price_up">#C0392B</color>
+    <color name="price_down">#2563EB</color>
+    <color name="ma5">#D97706</color>
+    <color name="ma20">#0F766E</color>
+</resources>
