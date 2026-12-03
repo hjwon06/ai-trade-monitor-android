@@ -15,10 +15,15 @@ W=${size%x*}; H=${size#*x}
 up() { for _ in 1 2; do adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/2)) 500; sleep 1; done; sleep 1; }
 tab() { adb shell am start -S -W -n "$PKG/.MainActivity" --es tab "$1"; sleep 6; }
 
+# 설치 직후 첫 실행은 느려 검은 화면 · 끌기 무시가 나온다(run 14 · 15) — 한 번 띄워 데운다
+tab today
 tab today;    shot 01-today;    up; shot 01b-today-more
 tab stocks;   shot 02-stocks
 tab holdings; shot 03-holdings; up; shot 03b-holdings-more
 tab journal;  shot 04-journal
+# 일지 하루치(표가 들어 있다). 날짜는 장부 기준 마지막 날
+adb shell am start -S -W -n "$PKG/.JournalActivity" --es date 2026-12-03; sleep 5
+shot 04b-journal-day; up; shot 04c-journal-more
 adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930
 sleep 5; shot 05-chart
 # 길게 누르는 중에 찍는다 (십자선)
@@ -40,6 +45,7 @@ adb logcat -d -s StockChartPerf:I > screens/perf.log || true
 adb shell wm size 945x2100
 tab today;    shot 10-today-360dp
 tab holdings; shot 11-holdings-360dp
+adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930; sleep 5; shot 12-chart-360dp
 adb shell wm size reset
 
 adb logcat -d '*:E' > screens/errors.log || true
