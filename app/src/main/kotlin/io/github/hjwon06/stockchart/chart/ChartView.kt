@@ -43,6 +43,10 @@ class ChartView @JvmOverloads constructor(
     /** 십자선이 가리키는 봉 인덱스. 손을 떼면 null. */
     var onCrosshairChanged: ((Int?) -> Unit)? = null
 
+    /** 겹쳐 그릴 표식 층 · 짧게 누른 x 와 그때의 보이는 구간(first · count · 봉 폭)을 넘기는 콜백. */
+    var markerLayer: MarkerLayer? = null
+    var onTap: ((x: Float, first: Float, count: Float, barW: Float) -> Unit)? = null
+
     // 보이는 구간. 숫자 둘로만 들고 계산한다 (Viewport 객체를 만들지 않는다).
     private var first = 0f
     private var count = INITIAL_COUNT
@@ -133,6 +137,11 @@ class ChartView @JvmOverloads constructor(
                 0, max, 0, 0,
             )
             postInvalidateOnAnimation()
+            return true
+        }
+
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            onTap?.invoke(e.x, first, count, barWidth())
             return true
         }
 
@@ -320,6 +329,7 @@ class ChartView @JvmOverloads constructor(
             canvas.drawText(sb, 0, sb.length, plotRight + 4f * density, y + tagTextPaint.textSize * 0.35f, tagTextPaint)
         }
 
+        markerLayer?.draw(canvas, candles, from, to, first, barW, hi, yScale)
         if (crosshairIndex in 0 until size) drawCrosshair(canvas, barW, hi, yScale)
     }
 

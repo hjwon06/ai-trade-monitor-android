@@ -19,6 +19,16 @@ import io.github.hjwon06.stockchart.core.PriceFormat
 import io.github.hjwon06.stockchart.core.ReplayFrame
 import io.github.hjwon06.stockchart.core.ReplayTape
 import io.github.hjwon06.stockchart.core.SyntheticCandles
+import io.github.hjwon06.stockchart.core.MarkerHit
+import io.github.hjwon06.stockchart.core.ledger.DecisionLookup
+import io.github.hjwon06.stockchart.core.ledger.Episode
+import io.github.hjwon06.stockchart.core.ledger.Episodes
+import io.github.hjwon06.stockchart.core.ledger.Side
+import io.github.hjwon06.stockchart.core.ledger.TradeMarker
+import io.github.hjwon06.stockchart.core.ledger.TradeMarkers
+import io.github.hjwon06.stockchart.core.ledger.WhyCards
+import io.github.hjwon06.stockchart.LedgerData
+import io.github.hjwon06.stockchart.LedgerRepository
 import io.github.hjwon06.stockchart.R
 import io.github.hjwon06.stockchart.StockRepository
 import io.github.hjwon06.stockchart.StockSummary
@@ -33,6 +43,13 @@ class ChartActivity : AppCompatActivity() {
     private lateinit var replayNotice: TextView
     private lateinit var perfInfo: TextView
     private var summary: StockSummary? = null
+
+    // AI 장부 표식 · 왜 샀나 판. 장부에 없는 종목이면 layer 의 markers 가 비어 지금처럼 보인다.
+    private lateinit var markerLayer: MarkerLayer
+    private lateinit var whyPanel: WhyPanel
+    private var ledger: LedgerData? = null
+    private var lookup: DecisionLookup? = null
+    private var episodes: List<Episode> = emptyList()
 
     private var clock: ReplayClock? = null
     private var perfRunning = false
@@ -51,6 +68,15 @@ class ChartActivity : AppCompatActivity() {
         replayNotice.visibility = View.GONE
         perfInfo.visibility = View.GONE
         findViewById<View>(R.id.replayButton).setOnClickListener { startReplay() }
+        markerLayer = MarkerLayer(resources.displayMetrics.density)
+        whyPanel = WhyPanel(findViewById(android.R.id.content)) { closeWhy() }
+        chartView.markerLayer = markerLayer
+        chartView.onTap = { x, first, count, barW ->
+            if (markerLayer.visible) {
+                MarkerHit.nearest(markerLayer.markers, first, count, barW, x, MARKER_RADIUS_DP * resources.displayMetrics.density, shiftPx = markerLayer.shiftPx)
+                    ?.let { selectMarker(it) }
+            }
+        }
 
         // 밖(adb · 다른 앱)에서 온 값은 StockRepository 가 assets/ledger/candles 에 있는 코드인지 걸러 준다
         val code = intent.getStringExtra(EXTRA_CODE) ?: DEFAULT_CODE
@@ -66,6 +92,7 @@ class ChartActivity : AppCompatActivity() {
                 runPerf()
             } else {
                 show()
+                loadMarkers(summary!!.series.code)
                 if (intent.getBooleanExtra(EXTRA_REPLAY, false)) startReplay()
             }
         }
@@ -87,11 +114,50 @@ class ChartActivity : AppCompatActivity() {
         chartView.setData(candles, ma5, ma20)
     }
 
+    /** 장부(AI)가 이 종목을 사고판 날을 표식으로 올린다. 장부를 못 읽거나 이 종목 거래가 없으면 아무것도 안 한다. */
+    private suspend fun loadMarkers(code: String) {
+        val candles = summary?.series?.candles?.get(Period.D) ?: return
+        val data = LedgerRepository(this).load().getOrNull() ?: return
+        val built = withContext(Dispatchers.Default) {
+            val set = TradeMarkers.build(code, data.trades.entries, setOf(AI_BOOK), candles.map { it.date })
+            Triple(set.markers, DecisionLookup(data.decisions.items), Episodes.build(data.trades.entries))
+        }
+        if (built.first.isEmpty()) return
+        ledger = data
+        lookup = built.second
+        episodes = built.third
+        markerLayer.markers = built.first
+        chartView.invalidate()
+        val date = intent.getStringExtra(EXTRA_DATE)?.takeIf { DATE_FORMAT.matches(it) } ?: return
+        val onDay = built.first.filter { it.date == date }
+        val pick = onDay.firstOrNull { it.side == Side.BUY } ?: onDay.firstOrNull() ?: return
+        // 처음 화면(마지막 60봉) 밖의 날이면 그 봉이 가운데 오게 옮긴다
+        chartView.setViewport((pick.candleIndex - INITIAL_SHOWN / 2).coerceAtLeast(0).toFloat(), INITIAL_SHOWN)
+        selectMarker(pick)
+    }
+
+    private fun selectMarker(m: TradeMarker) {
+        val data = ledger ?: return
+        val look = lookup ?: return
+        markerLayer.selected = m
+        whyPanel.show(WhyCards.build(m, data.trades.entries, look, episodes))
+        chartView.invalidate()
+    }
+
+    private fun closeWhy() {
+        markerLayer.selected = null
+        whyPanel.hide()
+        chartView.invalidate()
+    }
+
     /** 일봉 마지막 [ReplayClock.BARS] 개를 [ReplayTape] 로 한 프레임씩 다시 튼다. 화면은 맨 오른쪽 봉을 따라간다. */
     private fun startReplay() {
         val daily = summary?.series?.candles?.get(Period.D) ?: return
         if (daily.isEmpty() || perfRunning) return
         stopReplay()
+        // 재생 중에는 표식 · 판을 숨긴다(재생 표식은 다음 판)
+        closeWhy()
+        markerLayer.visible = false
         val tape = ReplayTape(daily, (daily.size - ReplayClock.BARS).coerceAtLeast(0))
         replayNotice.visibility = View.VISIBLE
         // 마지막 프레임은 원래 봉과 같아서, 끝나면 안내만 숨기면 실제 일봉 화면이 된다
@@ -102,6 +168,8 @@ class ChartActivity : AppCompatActivity() {
     private fun stopReplay() {
         clock?.stop()
         clock = null
+        markerLayer.visible = true
+        chartView.invalidate()
         replayNotice.visibility = View.GONE
     }
 
@@ -215,6 +283,12 @@ class ChartActivity : AppCompatActivity() {
         private const val DEFAULT_CODE = "005930"
         const val EXTRA_REPLAY = "replay"
         const val EXTRA_PERF = "perf"
+        const val EXTRA_DATE = "date" // yyyy-MM-dd · 그날 표식을 골라 판을 연다
+
+        private const val AI_BOOK = "ai"
+        private const val MARKER_RADIUS_DP = 24f
+        private const val INITIAL_SHOWN = 60f
+        private val DATE_FORMAT = Regex("\\d{4}-\\d{2}-\\d{2}")
 
         private const val PERF_TAG = "StockChartPerf"
         private const val PERF_CANDLES = 96_720

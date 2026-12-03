@@ -56,4 +56,20 @@
     <string name="replay_notice">기록 재생 · 봉 안 움직임은 흉내</string>
     <string name="perf_info">시험 데이터 %1$s봉 · p50 %2$s ms · p95 %3$s ms</string>
     <string name="no_data">자료 없음</string>
+    <string name="why_title">%1$s · %2$s</string>
+    <string name="why_side_buy">매수</string>
+    <string name="why_side_sell">매도</string>
+    <string name="why_summary">%1$d주 · 평균 %2$s원</string>
+    <string name="why_row">%1$d주 · %2$s원 · %3$s</string>
+    <string name="why_row_nosource">%1$d주 · %2$s원</string>
+    <string name="why_confidence">확신도 %1$s</string>
+    <string name="why_reason_item">· %1$s</string>
+    <string name="why_evidence_head">근거 뉴스</string>
+    <string name="why_rule_sell">규칙이 판 매도 · AI 판단 없음</string>
+    <string name="why_no_decision">AI 판단 기록 없음</string>
+    <string name="why_outcome_open">이 매매는 보유 중</string>
+    <string name="why_outcome_closed">이 매매는 %1$s원 · %2$s%% · %3$s로 끝남</string>
+    <string name="why_close">닫기</string>
+    <string name="why_close_desc">왜 샀나 판 닫기</string>
+    <string name="marker_buy_desc">AI 매수 표식</string>
 </resources>
