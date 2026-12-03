@@ -15,13 +15,17 @@ import android.view.View
 import android.widget.OverScroller
 import io.github.hjwon06.stockchart.core.Candle
 import io.github.hjwon06.stockchart.core.ChartGeometry
-import io.github.hjwon06.stockchart.core.Viewport
+import io.github.hjwon06.stockchart.core.MutablePriceRange
+import io.github.hjwon06.stockchart.core.TextAppend.appendDate
+import io.github.hjwon06.stockchart.core.TextAppend.appendPct
+import io.github.hjwon06.stockchart.core.TextAppend.appendWon
 
 /**
  * 차트 컨트롤. 캔들 · 거래량 · 5/20일선 · 눈금 · 마지막 종가 꼬리표를 그리고
  * 끌기 · 튕기기 · 두 손가락 확대 · 길게 눌러 십자선을 처리한다.
  * 좌표 계산(보이는 구간 · 확대 · 가격 범위 · 눈금)은 [ChartGeometry] 가 맡는다.
- * onDraw 안에서는 객체를 만들지 않는다 — Paint · Path · RectF · 글자 버퍼는 미리 둔다.
+ * onDraw · computeScroll · 제스처 처리 안에서는 객체를 만들지 않는다 —
+ * Paint · Path · RectF · 가격 범위 · 눈금 배열 · 글자 버퍼는 미리 두고 숫자만 오간다.
  */
 class ChartView @JvmOverloads constructor(
     context: Context,
@@ -39,7 +43,7 @@ class ChartView @JvmOverloads constructor(
     /** 십자선이 가리키는 봉 인덱스. 손을 떼면 null. */
     var onCrosshairChanged: ((Int?) -> Unit)? = null
 
-    // 보이는 구간. 객체 대신 숫자 둘로 들고 있다가 계산할 때만 Viewport 를 만든다.
+    // 보이는 구간. 숫자 둘로만 들고 계산한다 (Viewport 객체를 만들지 않는다).
     private var first = 0f
     private var count = INITIAL_COUNT
 
@@ -98,6 +102,8 @@ class ChartView @JvmOverloads constructor(
     private val path = Path()
     private val rect = RectF()
     private val sb = StringBuilder(48)
+    private val priceBox = MutablePriceRange()
+    private val tickBuf = DoubleArray(TICK_CAPACITY)
 
     private val scroller = OverScroller(context)
 
@@ -111,7 +117,7 @@ class ChartView @JvmOverloads constructor(
             if (crosshairIndex >= 0 || scaling.isInProgress) return true
             val barW = barWidth()
             if (barW <= 0f) return true
-            applyViewport(ChartGeometry.pan(Viewport(first, count), distanceX / barW, candles.size))
+            applyViewport(first + distanceX / barW, count)
             return true
         }
 
@@ -140,10 +146,12 @@ class ChartView @JvmOverloads constructor(
     private val scaling = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
             if (plotRight <= 0f || candles.isEmpty()) return true
+            val factor = detector.scaleFactor
+            if (factor <= 0f || factor.isNaN()) return true
+            // ChartGeometry.zoom 과 같은 식: 포커스 지점의 봉 번호를 확대 전후로 유지
             val ratio = (detector.focusX / plotRight).coerceIn(0f, 1f)
-            applyViewport(
-                ChartGeometry.zoom(Viewport(first, count), detector.scaleFactor, ratio, candles.size),
-            )
+            val newCount = count / factor
+            applyViewport(first + ratio * count - ratio * newCount, newCount)
             return true
         }
     })
@@ -156,18 +164,18 @@ class ChartView @JvmOverloads constructor(
         clearCrosshair()
         // 처음엔 마지막 60봉
         val size = candles.size
-        applyViewport(Viewport((size - INITIAL_COUNT.toInt()).coerceAtLeast(0).toFloat(), INITIAL_COUNT), false)
+        applyViewport((size - INITIAL_COUNT.toInt()).coerceAtLeast(0).toFloat(), INITIAL_COUNT, false)
         invalidate()
     }
 
     fun setViewport(firstIndex: Float, visibleCount: Float) {
-        applyViewport(Viewport(firstIndex, visibleCount))
+        applyViewport(firstIndex, visibleCount, true)
     }
 
-    private fun applyViewport(vp: Viewport, redraw: Boolean = true) {
-        val c = ChartGeometry.clamp(vp, candles.size)
-        first = c.first
-        count = c.count
+    private fun applyViewport(newFirst: Float, newCount: Float, redraw: Boolean = true) {
+        val size = candles.size
+        count = ChartGeometry.clampCount(newCount, size)
+        first = ChartGeometry.clampFirst(newFirst, count, size)
         if (redraw) invalidate()
     }
 
@@ -204,12 +212,12 @@ class ChartView @JvmOverloads constructor(
         infoLineH = infoPaint.textSize * 1.35f
         infoW = infoPaint.measureText("거래량 000,000,000,000") + 16f * density
         // 칸 폭이 바뀌었으니 구간도 다시 맞춘다
-        applyViewport(Viewport(first, count), false)
+        applyViewport(first, count, false)
     }
 
     override fun computeScroll() {
         if (scroller.computeScrollOffset()) {
-            applyViewport(Viewport(scroller.currX / FLING_SCALE, count))
+            applyViewport(scroller.currX / FLING_SCALE, count)
             postInvalidateOnAnimation()
         }
     }
@@ -235,16 +243,16 @@ class ChartView @JvmOverloads constructor(
         val to = Math.min(size - 1, Math.ceil((first + count).toDouble()).toInt())
         if (from > to) return
 
-        val range = ChartGeometry.priceRange(candles, from, to)
-        val lo = range.min.toFloat()
-        val hi = range.max.toFloat()
+        ChartGeometry.priceRangeInto(candles, from, to, priceBox)
+        val lo = priceBox.min.toFloat()
+        val hi = priceBox.max.toFloat()
         val span = if (hi > lo) hi - lo else 1f
         val yScale = priceBottom / span
 
         // 격자 · 가격 눈금
-        val ticks = ChartGeometry.niceTicks(lo.toDouble(), hi.toDouble(), 4)
-        for (i in 0 until ticks.size) {
-            val t = ticks[i].toDouble()
+        val tickCount = ChartGeometry.niceTicksInto(lo.toDouble(), hi.toDouble(), 4, tickBuf)
+        for (i in 0 until tickCount) {
+            val t = tickBuf[i]
             if (t < lo || t > hi) continue
             val y = (hi - t.toFloat()) * yScale
             canvas.drawLine(0f, y, plotRight, y, gridPaint)
@@ -397,51 +405,9 @@ class ChartView @JvmOverloads constructor(
         canvas.drawText(sb, 0, sb.length, x, y, infoPaint)
     }
 
-    /** 12345 -> "12,345". String.format 없이 글자 버퍼에 바로 쓴다. */
-    private fun appendWon(out: StringBuilder, v: Long) {
-        if (v < 0) {
-            out.append('-')
-            appendWon(out, -v)
-            return
-        }
-        if (v < 1000) {
-            out.append(v)
-            return
-        }
-        appendWon(out, v / 1000)
-        out.append(',')
-        val r = (v % 1000).toInt()
-        if (r < 100) out.append('0')
-        if (r < 10) out.append('0')
-        out.append(r)
-    }
-
-    /** "20241203" -> "2024.12.03", 1분봉 "202412030905" -> "2024.12.03 09:05". */
-    private fun appendDate(out: StringBuilder, date: String) {
-        if (date.length < 8) {
-            out.append(date)
-            return
-        }
-        out.append(date, 0, 4).append('.').append(date, 4, 6).append('.').append(date, 6, 8)
-        if (date.length >= 12) out.append(' ').append(date, 8, 10).append(':').append(date, 10, 12)
-    }
-
-    /** 부호 붙은 소수 둘째 자리 퍼센트. 1.19% -> "+1.19%". */
-    private fun appendPct(out: StringBuilder, change: Long, base: Long) {
-        if (base <= 0 || change == 0L) {
-            out.append("0.00%")
-            return
-        }
-        val hundredths = Math.round(Math.abs(change) * 10000.0 / base)
-        out.append(if (change > 0) '+' else '-')
-        out.append(hundredths / 100).append('.')
-        val f = (hundredths % 100).toInt()
-        if (f < 10) out.append('0')
-        out.append(f).append('%')
-    }
-
     private companion object {
         const val INITIAL_COUNT = 60f
+        const val TICK_CAPACITY = 16 // 눈금은 많아야 n + 1 = 5개
         const val PRICE_RATIO = 0.76f
         const val FLING_SCALE = 1000f
 

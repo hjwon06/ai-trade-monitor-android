@@ -84,4 +84,47 @@ class ChartGeometryTest {
         assertEquals(listOf(0.0, 5.0, 10.0), ChartGeometry.niceTicks(0.0, 10.0, 4).toList())
         assertEquals(0, ChartGeometry.niceTicks(5.0, 5.0).size)
     }
+
+    @Test
+    fun priceRangeIntoMatchesPriceRange() {
+        val candles = listOf(candle(100, 150), candle(90, 120), candle(110, 200), candle(1, 999))
+        val out = MutablePriceRange()
+        // 일반 · 범위 밖 잘림 · 한 가격 · 빈 구간 모두 기존 함수와 같아야 한다 (그릇은 계속 재사용)
+        val cases = listOf(Triple(0, 2, candles), Triple(-5, 99, candles), Triple(0, 0, listOf(candle(100, 100))), Triple(3, 1, candles))
+        for ((from, to, list) in cases) {
+            val expected = ChartGeometry.priceRange(list, from, to)
+            ChartGeometry.priceRangeInto(list, from, to, out)
+            assertEquals(expected.min, out.min, 0.0, "min $from..$to")
+            assertEquals(expected.max, out.max, 0.0, "max $from..$to")
+        }
+    }
+
+    @Test
+    fun niceTicksIntoMatchesNiceTicks() {
+        val out = DoubleArray(16)
+        val cases = listOf(0.0 to 10.0, 93.4 to 207.0, 51_300.0 to 68_900.0, 0.0012 to 0.0193, 1_000_000.0 to 7_300_000.0)
+        for ((lo, hi) in cases) {
+            val expected = ChartGeometry.niceTicks(lo, hi, 4)
+            val n = ChartGeometry.niceTicksInto(lo, hi, 4, out)
+            assertEquals(expected.toList(), out.take(n), "$lo..$hi")
+        }
+        // 잘못된 구간은 0개
+        assertEquals(0, ChartGeometry.niceTicksInto(5.0, 5.0, 4, out))
+        assertEquals(0, ChartGeometry.niceTicksInto(Double.NaN, 5.0, 4, out))
+    }
+
+    @Test
+    fun intoVersionsRespectBufferAndClampHelpers() {
+        // 그릇이 작으면 앞에서 그 길이만큼만
+        val small = DoubleArray(2)
+        assertEquals(2, ChartGeometry.niceTicksInto(0.0, 10.0, 4, small))
+        assertEquals(listOf(0.0, 5.0), small.toList())
+        // 숫자판 clamp 는 Viewport 판과 같다
+        for ((f, c, size) in listOf(Triple(-7f, 60f, 500), Triple(999f, 5f, 500), Triple(3f, 60f, 12), Triple(3f, 60f, 0))) {
+            val vp = ChartGeometry.clamp(Viewport(f, c), size)
+            val count = ChartGeometry.clampCount(c, size)
+            assertEquals(vp.count, count, 0f)
+            assertEquals(vp.first, ChartGeometry.clampFirst(f, count, size), 0f)
+        }
+    }
 }

@@ -8,5 +8,9 @@
     <string name="legend_ma5">5일선</string>
     <string name="legend_ma20">20일선</string>
     <string name="change_format">%1$s  %2$s</string>
+    <string name="replay_button">재생</string>
+    <string name="replay_notice">기록 재생 · 봉 안 움직임은 흉내</string>
+    <string name="perf_info">시험 데이터 %1$s봉 · p50 %2$s ms · p95 %3$s ms</string>
+    <string name="no_data">자료 없음</string>
     <string name="load_failed">시세 파일을 읽지 못했습니다</string>
 </resources>

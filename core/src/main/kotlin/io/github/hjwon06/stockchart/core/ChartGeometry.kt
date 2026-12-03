@@ -14,6 +14,9 @@ data class Viewport(val first: Float, val count: Float)
 /** 가격 구간(위아래 여백 포함). */
 data class PriceRange(val min: Double, val max: Double)
 
+/** [ChartGeometry.priceRangeInto] 가 값을 써 넣는 그릇. 그리기 경로에서 객체를 새로 만들지 않으려고 미리 둔다. */
+class MutablePriceRange(var min: Double = 0.0, var max: Double = 1.0)
+
 /** 차트 좌표 계산. 안드로이드 의존 없음. */
 object ChartGeometry {
     const val MIN_COUNT = 20f
@@ -22,11 +25,21 @@ object ChartGeometry {
 
     /** count 는 20 ~ min(300, size), first 는 0 ~ size-count. size < 20 이면 전부 보인다. */
     fun clamp(vp: Viewport, size: Int): Viewport {
-        if (size <= 0) return Viewport(0f, MIN_COUNT)
-        if (size < MIN_COUNT) return Viewport(0f, size.toFloat())
-        val count = vp.count.coerceIn(MIN_COUNT, min(MAX_COUNT, size.toFloat()))
-        val first = vp.first.coerceIn(0f, size - count)
-        return Viewport(first, count)
+        val count = clampCount(vp.count, size)
+        return Viewport(clampFirst(vp.first, count, size), count)
+    }
+
+    /** [clamp] 의 count 쪽. 객체 없이 숫자만 받고 돌려준다. */
+    fun clampCount(count: Float, size: Int): Float {
+        if (size <= 0) return MIN_COUNT
+        if (size < MIN_COUNT) return size.toFloat()
+        return count.coerceIn(MIN_COUNT, min(MAX_COUNT, size.toFloat()))
+    }
+
+    /** [clamp] 의 first 쪽. [count] 는 [clampCount] 를 거친 값이어야 한다. */
+    fun clampFirst(first: Float, count: Float, size: Int): Float {
+        if (size < MIN_COUNT) return 0f
+        return first.coerceIn(0f, size - count)
     }
 
     /**
@@ -47,9 +60,20 @@ object ChartGeometry {
 
     /** [from]..[to] (양끝 포함, 범위 밖은 잘라냄) 봉의 최고·최저 + 위아래 6%. 봉이 없으면 0..1. */
     fun priceRange(candles: List<Candle>, from: Int, to: Int): PriceRange {
+        val out = MutablePriceRange()
+        priceRangeInto(candles, from, to, out)
+        return PriceRange(out.min, out.max)
+    }
+
+    /** [priceRange] 와 같은 계산을 [out] 에 써 넣는다. 새 객체를 만들지 않는다. */
+    fun priceRangeInto(candles: List<Candle>, from: Int, to: Int, out: MutablePriceRange) {
         val lo = max(from, 0)
         val hi = min(to, candles.size - 1)
-        if (lo > hi) return PriceRange(0.0, 1.0)
+        if (lo > hi) {
+            out.min = 0.0
+            out.max = 1.0
+            return
+        }
         var mn = Long.MAX_VALUE
         var mx = Long.MIN_VALUE
         for (i in lo..hi) {
@@ -60,24 +84,46 @@ object ChartGeometry {
         val span = (mx - mn).toDouble()
         // 모든 봉이 한 가격이면 span 이 0 이라 여백도 0 이 된다 — 가격의 6% 를 대신 쓴다.
         val pad = if (span > 0.0) span * PRICE_PAD else max(abs(mx.toDouble()) * PRICE_PAD, 1.0)
-        return PriceRange(mn - pad, mx + pad)
+        out.min = mn - pad
+        out.max = mx + pad
     }
 
     /** [min]..[max] 안의 눈금. 간격은 1 · 2 · 5 × 10^k, 개수는 대략 [n]. */
     fun niceTicks(min: Double, max: Double, n: Int = 4): DoubleArray {
-        if (!(max > min) || n <= 0 || min.isNaN() || max.isNaN()) return DoubleArray(0)
+        val step = niceStep(min, max, n)
+        if (step.isNaN()) return DoubleArray(0)
+        val start = ceil(min / step).toLong()
+        val end = floor(max / step).toLong()
+        if (end < start) return DoubleArray(0)
+        return DoubleArray((end - start + 1).toInt()) { (start + it) * step }
+    }
+
+    /**
+     * [niceTicks] 와 같은 눈금을 [out] 앞쪽에 써 넣고 개수를 돌려준다. 새 배열을 만들지 않는다.
+     * [out] 이 모자라면 앞에서 [out] 길이만큼만 쓴다. 눈금이 없으면 0.
+     */
+    fun niceTicksInto(min: Double, max: Double, n: Int, out: DoubleArray): Int {
+        val step = niceStep(min, max, n)
+        if (step.isNaN()) return 0
+        val start = ceil(min / step).toLong()
+        val end = floor(max / step).toLong()
+        if (end < start) return 0
+        val count = minOf(end - start + 1, out.size.toLong()).toInt()
+        for (i in 0 until count) out[i] = (start + i) * step
+        return count
+    }
+
+    /** 1 · 2 · 5 × 10^k 눈금 간격. 구간이 잘못됐으면 NaN. */
+    private fun niceStep(min: Double, max: Double, n: Int): Double {
+        if (!(max > min) || n <= 0 || min.isNaN() || max.isNaN()) return Double.NaN
         val raw = (max - min) / n
         val pow10 = 10.0.pow(floor(log10(raw)))
         val f = raw / pow10
-        val step = pow10 * when {
+        return pow10 * when {
             f <= 1.0 -> 1.0
             f <= 2.0 -> 2.0
             f <= 5.0 -> 5.0
             else -> 10.0
         }
-        val start = ceil(min / step).toLong()
-        val end = floor(max / step).toLong()
-        if (end < start) return DoubleArray(0)
-        return DoubleArray((end - start + 1).toInt()) { (start + it) * step }
     }
 }

@@ -3,15 +3,25 @@ package io.github.hjwon06.stockchart
 import android.content.Context
 import io.github.hjwon06.stockchart.core.Period
 import io.github.hjwon06.stockchart.core.PriceFormat
+import io.github.hjwon06.stockchart.core.ReplayFrame
 import io.github.hjwon06.stockchart.core.StockSeries
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 일봉 마지막 두 봉으로 만든 목록 · 헤더용 요약. 전일 대비는 마지막 종가 - 그 앞 봉 종가. */
-class StockSummary(val series: StockSeries) {
+/**
+ * 일봉 마지막 두 봉으로 만든 목록 · 헤더용 요약. 전일 대비는 마지막 종가 - 그 앞 봉 종가.
+ * [frame] 이 있으면(기록 재생) 그 순간의 종가가 마지막 종가, 그 봉 바로 앞 봉 종가가 전일 종가다.
+ * 일봉이 0개면 죽지 않고 [hasData] 가 false, 숫자는 모두 0.
+ */
+class StockSummary(val series: StockSeries, frame: ReplayFrame? = null) {
     private val daily = series.candles.getValue(Period.D)
-    val lastClose: Long = daily.last().close
-    val prevClose: Long = if (daily.size >= 2) daily[daily.size - 2].close else lastClose
+    val hasData: Boolean = daily.isNotEmpty()
+    val lastClose: Long = frame?.partial?.close ?: daily.lastOrNull()?.close ?: 0L
+    val prevClose: Long = when {
+        frame != null -> if (frame.index > 0) daily[frame.index - 1].close else frame.partial.open
+        daily.size >= 2 -> daily[daily.size - 2].close
+        else -> lastClose
+    }
     val change: Long = lastClose - prevClose
 
     val closeText: String get() = PriceFormat.won(lastClose)
