@@ -25,6 +25,8 @@
                 android:id="@+id/header_name"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:textColor="@color/text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -34,7 +36,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -55,7 +57,7 @@
                 android:id="@+id/header_change"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -81,31 +83,22 @@
             android:textSize="14sp" />
 
         <View
-            android:layout_width="12dp"
-            android:layout_height="3dp"
-            android:background="@color/ma5" />
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
 
         <TextView
+            android:id="@+id/perfButton"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="12dp"
-            android:text="@string/legend_ma5"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
-
-        <View
-            android:layout_width="12dp"
-            android:layout_height="3dp"
-            android:background="@color/ma20" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:text="@string/legend_ma20"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            android:layout_height="48dp"
+            android:gravity="center"
+            android:minWidth="48dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/perf_button"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <TextView

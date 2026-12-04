@@ -86,6 +86,39 @@ class ChartGeometryTest {
     }
 
     @Test
+    fun niceTicksPicksStepWithCountClosestToTarget() {
+        // 올림으로 고르면 2개까지 줄던 구간들. 1 · 2 · 5 × 10^k 안에서 목표 5개에 가장 가까운 개수를 고른다.
+        val ranges = listOf(9_110.0 to 10_440.0, 187_210.0 to 250_000.0, 5_083.0 to 5_504.0)
+        for ((lo, hi) in ranges) {
+            val t = ChartGeometry.niceTicks(lo, hi, 5)
+            val step = t[1] - t[0]
+            val mant = step / 10.0.pow(floor(log10(step) + 1e-9))
+            assertTrue(listOf(1.0, 2.0, 5.0).any { abs(mant - it) < 1e-6 }, "간격 $step ($lo..$hi)")
+            // 다른 어떤 허용 간격도 목표 5개에 더 가깝지 않다
+            for (k in -1..6) for (m in listOf(1.0, 2.0, 5.0)) {
+                val s = 10.0.pow(k) * m
+                val c = floor(hi / s) - kotlin.math.ceil(lo / s) + 1
+                assertTrue(abs(c - 5) >= abs(t.size - 5), "간격 $s 의 눈금 ${c.toInt()}개가 ${t.size}개보다 5 에 가깝다 ($lo..$hi)")
+            }
+        }
+        // 1 · 2 · 5 안에서는 5,083..5,504 만 4~6개가 가능하다(나머지 둘은 7개 또는 3개가 최선)
+        assertEquals(listOf(5_100.0, 5_200.0, 5_300.0, 5_400.0, 5_500.0), ChartGeometry.niceTicks(5_083.0, 5_504.0, 5).toList())
+        assertEquals(7, ChartGeometry.niceTicks(9_110.0, 10_440.0, 5).size)
+        assertEquals(listOf(200_000.0, 220_000.0, 240_000.0), ChartGeometry.niceTicks(187_210.0, 250_000.0, 5).toList())
+    }
+
+    @Test
+    fun zoomHelpersAreTheOnlyZoomFormula() {
+        val vp = Viewport(100f, 60f)
+        for (ratio in listOf(0f, 0.25f, 0.5f, 1f)) {
+            val z = ChartGeometry.zoom(vp, 2f, ratio, 500)
+            val c = ChartGeometry.zoomCount(vp.count, 2f)
+            assertEquals(z.count, c, 0f)
+            assertEquals(z.first, ChartGeometry.zoomFirst(vp.first, vp.count, c, ratio), 0f)
+        }
+    }
+
+    @Test
     fun priceRangeIntoMatchesPriceRange() {
         val candles = listOf(candle(100, 150), candle(90, 120), candle(110, 200), candle(1, 999))
         val out = MutablePriceRange()
