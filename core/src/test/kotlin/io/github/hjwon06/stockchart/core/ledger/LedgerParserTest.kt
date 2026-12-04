@@ -105,6 +105,19 @@ class LedgerParserTest {
     }
 
     @Test
+    fun ruleChangesParseRunsContractCheck() {
+        fun item(date: String, kind: String) =
+            """{"date":"$date","session":"am","kind":"$kind","title":"t","detail":["a","b"],"ref":"r"}"""
+        val items = listOf(item("2026-10-01", "start"), item("2026-10-06", "change"), item("2026-10-08", "change"),
+            item("2026-10-29", "change"), item("2026-11-27", "change"))
+        val json = """{"as_of":"X","book":"ai","source":"s","items":[${items.joinToString(",")}]}"""
+        val log = LedgerParser.parseRuleChanges(json)
+        assertEquals(RuleChange("2026-10-01", "am", "start", "t", listOf("a", "b"), "r"), log.items[0])
+        val msg = message { LedgerParser.parseRuleChanges(json.replace(""""detail":["a","b"]""", """"detail":"a"""")) }
+        assertTrue("rule_changes.json" in msg && "detail" in msg, msg)
+    }
+
+    @Test
     fun holdingsBooksAndJournalsParse() {
         val holdings = LedgerParser.parseHoldings(
             """{"as_of":"X","book":"ai","synced_at":"S","cash":100,"items":[{"code":"1","name":"n","qty":3,"avg":10,"price":11,"pnl_pct":10.0,"days_held":2,"stop_price":9,"sell_by":"2026-12-08","take_profit_done":true,"take_profit_price":12}]}""",
