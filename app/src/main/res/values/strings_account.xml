@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_tagline">AI가 한 모의매매를 감시하는 앱 · 한국투자증권 모의투자</string>
+    <string name="account_equity_label">AI 계좌 평가금액</string>
+    <!-- %1$s 시작일, %2$s 시작 금액 -->
+    <string name="account_since">%1$s 시작 %2$s 대비</string>
+    <!-- 그래프 선 끝 꼬리표 -->
+    <string name="account_market_tail">시장 %s</string>
+    <string name="account_cash">예수금</string>
+    <string name="account_holdings">보유 종목</string>
+    <string name="account_closed">끝난 매매</string>
+    <string name="account_wins">이김 %d</string>
+    <string name="account_monthly_head">월별 판 것 손익</string>
+    <string name="account_monthly_foot">먼저 산 것부터 판 것으로 셈, 수수료 · 세금 뺌, 보유분 제외</string>
+</resources>

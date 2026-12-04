@@ -170,6 +170,28 @@ object LedgerParser {
         )
     }
 
+    fun parseRuleChanges(json: String): RuleChangeLog {
+        val f = "rule_changes.json"
+        val root = root(json, f)
+        return RuleChanges.check(
+            RuleChangeLog(
+                asOf = root.str(f, "as_of", f),
+                book = root.str(f, "book", f),
+                source = root.str(f, "source", f),
+                items = root.items(f, "items", f) { o, w ->
+                    RuleChange(
+                        date = o.str(f, "date", w),
+                        session = o.str(f, "session", w),
+                        kind = o.str(f, "kind", w),
+                        title = o.str(f, "title", w),
+                        detail = o.strings(f, "detail", w),
+                        ref = o.str(f, "ref", w),
+                    )
+                },
+            ),
+        )
+    }
+
     // --- 칸 읽기. file = 파일 이름, where = "entries[3]" 같은 위치 ---
 
     private fun fail(file: String, where: String, key: String, why: String): Nothing =

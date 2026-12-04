@@ -1,11 +1,13 @@
 package io.github.hjwon06.stockchart
 
 import android.content.Context
+import io.github.hjwon06.stockchart.core.ledger.AccountBoard
 import io.github.hjwon06.stockchart.core.ledger.Books
 import io.github.hjwon06.stockchart.core.ledger.DecisionLog
 import io.github.hjwon06.stockchart.core.ledger.Holdings
 import io.github.hjwon06.stockchart.core.ledger.JournalLog
 import io.github.hjwon06.stockchart.core.ledger.LedgerParser
+import io.github.hjwon06.stockchart.core.ledger.RuleChangeLog
 import io.github.hjwon06.stockchart.core.ledger.SessionDay
 import io.github.hjwon06.stockchart.core.ledger.TodayBoard
 import io.github.hjwon06.stockchart.core.ledger.TradeLog
@@ -22,7 +24,11 @@ class LedgerData(
     val holdings: Holdings,
     val today: SessionDay,
     val journals: JournalLog,
+    val ruleChanges: RuleChangeLog,
 ) {
+    /** 계좌 판 숫자. 한 번만 만든다. */
+    val account: AccountBoard by lazy { AccountBoard.build(books, trades, holdings, ruleChanges) }
+
     /** 오늘 판 숫자. 호출마다 새로 계산하지 않도록 한 번만 만든다. */
     val board: TodayBoard by lazy { TodayBoard.build(books, trades, today, holdings) }
 }
@@ -48,6 +54,7 @@ class LedgerRepository(context: Context) {
         holdings = LedgerParser.parseHoldings(text("holdings.json")),
         today = LedgerParser.parseToday(text("today.json")),
         journals = LedgerParser.parseJournals(text("journals.json")),
+        ruleChanges = LedgerParser.parseRuleChanges(text("rule_changes.json")),
     )
 
     private fun text(name: String): String =
