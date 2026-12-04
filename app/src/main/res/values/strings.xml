@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AI 매매 관제</string>
-    <string name="main_title">AI 매매 관제</string>
     <string name="tab_stocks">종목</string>
     <string name="tab_journal">일지</string>
     <string name="stocks_title">종목</string>
@@ -11,26 +10,14 @@
     <string name="stock_counts">끝난 매매 %1$d번 · 이익 %2$d · 손실 %3$d</string>
     <string name="stock_held">보유</string>
     <string name="journal_title">AI 매매일지</string>
-    <string name="journal_today_tag">오늘 · %1$s</string>
+    <string name="journal_today_tag">오늘</string>
     <string name="journal_today_title">오늘 회차</string>
     <string name="journal_change_head">규칙 변경</string>
     <string name="journal_flow_line">%1$s 후보 %2$s → AI 사자 %3$s → 규칙 통과 %4$s → 매수 %5$s</string>
     <string name="journal_lessons">배운 것</string>
     <string name="journal_missing">이 날짜의 일지가 없습니다</string>
-    <string name="today_sub">모의투자 · %1$s 장 마감 기준</string>
-    <string name="margin_label">이번 달 마진 · 판 것만 · AI</string>
-    <string name="margin_target">목표 %1$s원 · 남은 %2$s원</string>
-    <string name="margin_trades">끝난 매매 %1$d번 · 평균 %2$s</string>
-    <string name="margin_trades_none">끝난 매매 %1$d번</string>
-    <string name="margin_others">다른 장부 %1$s</string>
-    <string name="rank_title">전략 순위 · 각자 시작일부터</string>
-    <string name="rank_start">%1$s 시작</string>
-    <string name="session_title">회차</string>
     <string name="session_am">오전</string>
     <string name="session_pm">오후</string>
-    <string name="session_funnel">후보 %1$s → AI 사자 %2$s → 규칙 통과 %3$s → 매수 %4$s</string>
-    <string name="session_no_orders">주문 없음</string>
-    <string name="order_line">%1$s %2$d주</string>
     <string name="side_buy">매수</string>
     <string name="side_sell">매도</string>
     <string name="holdings_empty">보유 종목이 없습니다</string>
@@ -60,7 +47,6 @@
     <string name="info_close">종</string>
     <string name="info_change">전일비</string>
     <string name="info_volume">거래량</string>
-    <string name="perf_info">시험 데이터 %1$s봉 · p50 %2$s ms · p95 %3$s ms</string>
     <string name="no_data">자료 없음</string>
     <string name="why_title">%1$s · %2$s</string>
     <string name="why_side_buy">매수</string>
@@ -77,5 +63,4 @@
     <string name="why_outcome_closed">이 매매는 %1$s원 · %2$s%% · %3$s로 끝남</string>
     <string name="why_close">닫기</string>
     <string name="why_close_desc">왜 샀나 판 닫기</string>
-    <string name="marker_buy_desc">AI 매수 표식</string>
 </resources>

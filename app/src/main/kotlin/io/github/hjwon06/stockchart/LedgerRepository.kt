@@ -30,7 +30,7 @@ class LedgerData(
     val account: AccountBoard by lazy { AccountBoard.build(books, trades, holdings, ruleChanges) }
 
     /** 오늘 판 숫자. 호출마다 새로 계산하지 않도록 한 번만 만든다. */
-    val board: TodayBoard by lazy { TodayBoard.build(books, trades, today, holdings) }
+    val board: TodayBoard by lazy { TodayBoard.build(today) }
 }
 
 /**
