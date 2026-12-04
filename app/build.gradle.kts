@@ -16,8 +16,13 @@ android {
     }
 
     buildTypes {
+        // CI 화면 캡처가 adb 로 두 액티비티를 직접 여는 것은 debug 만. release 는 밖에서 못 연다
+        debug {
+            manifestPlaceholders["debugExported"] = "true"
+        }
         release {
             isMinifyEnabled = false
+            manifestPlaceholders["debugExported"] = "false"
         }
     }
 

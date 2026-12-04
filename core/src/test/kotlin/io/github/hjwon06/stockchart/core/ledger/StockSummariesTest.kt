@@ -80,6 +80,22 @@ class StockSummariesTest {
         Trade(id, book, date, "${date}T09:00:00+09:00", code, side, 10, amount / 10, amount, fee, 0, source)
 
     @Test
+    fun breakEvenClosedBundleCountsClosedButNotWin() {
+        // 1000 사서 1000 에 팔고 수수료 0 → 손익 0원. 닫혔지만 이긴 것은 아니다(losses = closed - wins)
+        val rows = listOf(
+            t(1, "ai", "Z", Side.BUY, "2026-12-01", 1000),
+            t(2, "ai", "Z", Side.SELL, "2026-12-02", 1000),
+        )
+        val s = StockSummaries.build(TradeLog("x", mapOf("Z" to "제트"), rows), Episodes.build(rows), Holdings("x", "ai", "x", 0, emptyList()))
+        val z = s.single().books.getValue("ai")
+        assertEquals(0, z.realizedPnl)
+        assertEquals(1, z.closed)
+        assertEquals(0, z.wins)
+        assertEquals(1, z.losses)
+        assertFalse(z.held)
+    }
+
+    @Test
     fun handBuiltBooksSplitPerBookAndPickLastRowById() {
         val rows = listOf(
             t(1, "ai", "A", Side.BUY, "2026-12-01", 1000),
