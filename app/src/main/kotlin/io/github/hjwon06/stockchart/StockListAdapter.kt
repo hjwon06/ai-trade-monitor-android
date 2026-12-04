@@ -40,7 +40,8 @@ class StockListAdapter(private val items: List<StockListItem>) : RecyclerView.Ad
         return when (viewType) {
             TYPE_HOLDING -> Plain(inflater.inflate(R.layout.item_holding, parent, false))
             TYPE_STOCK -> StockHolder(inflater.inflate(R.layout.item_stock, parent, false))
-            else -> HeadHolder(inflater.inflate(R.layout.item_stock_head, parent, false))
+            TYPE_HOLDING_HEAD, TYPE_CLOSED_HEAD -> HeadHolder(inflater.inflate(R.layout.item_stock_head, parent, false))
+            else -> error("unknown viewType $viewType")
         }
     }
 
