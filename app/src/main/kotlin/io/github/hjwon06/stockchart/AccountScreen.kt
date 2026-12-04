@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import io.github.hjwon06.stockchart.chart.ChartActivity
 import io.github.hjwon06.stockchart.core.PriceFormat
 import io.github.hjwon06.stockchart.core.ledger.AccountBoard
+import io.github.hjwon06.stockchart.core.ledger.RulePeriod
 import io.github.hjwon06.stockchart.core.ledger.Side
 import io.github.hjwon06.stockchart.core.ledger.Trade
 import java.util.Locale
@@ -89,19 +90,44 @@ class AccountScreen(private val context: Context, root: View) {
             val date: String
             val title: String
             val detail: List<String>
+            val period: RulePeriod?
             if (which == AccountGraphView.START) {
                 val s = b.startRule ?: return
-                date = s.date; title = s.title; detail = s.detail
+                date = s.date; title = s.title; detail = s.detail; period = b.startPeriod
             } else {
                 val t = b.ticks.getOrNull(which) ?: return
-                date = t.date; title = t.title; detail = t.detail
+                date = t.date; title = t.title; detail = t.detail; period = t.period
             }
             open = which
             changeTitle.text = context.getString(R.string.account_change_title, date.drop(5), title)
-            changeDetail.text = detail.joinToString("\n")
+            changeDetail.text = detailWithPeriod(detail, period)
             changeBox.visibility = View.VISIBLE
         }
         graph.select(open)
+    }
+
+    /** 설명 줄들 맨 아래에 '10-29 ~ 11-26 · 21거래일 · AI -16.27% · 시장 -17.97%' 한 줄. 숫자 색은 오름 빨강 · 내림 파랑. */
+    private fun detailWithPeriod(detail: List<String>, p: RulePeriod?): CharSequence {
+        val sb = SpannableStringBuilder(detail.joinToString("\n"))
+        if (p == null) return sb
+        if (sb.isNotEmpty()) sb.append('\n')
+        sb.append(context.getString(R.string.account_period_head, p.startDate.drop(5), p.endDate.drop(5), p.days))
+        sb.append(" · ")
+        appendPct(sb, R.string.account_ai_tail, p.aiPct)
+        // 그 기간 안에 시장 점이 없으면 시장 칸은 지어내지 않고 뺀다
+        p.marketPct?.let {
+            sb.append(" · ")
+            appendPct(sb, R.string.account_market_tail, it)
+        }
+        return sb
+    }
+
+    private fun appendPct(sb: SpannableStringBuilder, tail: Int, pct: Double) {
+        val num = signedPct(pct)
+        val text = context.getString(tail, num)
+        val from = sb.length + text.length - num.length
+        sb.append(text)
+        sb.setSpan(ForegroundColorSpan(signColor(pct)), from, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
     private fun bindRecent(ledger: LedgerData) {
