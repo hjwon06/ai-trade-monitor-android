@@ -20,6 +20,9 @@ class MarkerLayer(density: Float) {
     var selected: TradeMarker? = null
     var visible = true
 
+    /** 재생 중 커서 봉 번호. 이 번호보다 뒤 표식은 그리지 않는다. 재생이 아니면 끝까지(기본). */
+    var cursorIndex = Int.MAX_VALUE
+
     private val size = SIZE_DP * density
     private val gap = GAP_DP * density
 
@@ -43,7 +46,7 @@ class MarkerLayer(density: Float) {
             val m = list[j]
             val i = m.candleIndex
             if (i < from) continue
-            if (i > to) break
+            if (i > to || i > cursorIndex) break
             if (i >= candles.size) break
             val c = candles[i]
             val buy = m.side == Side.BUY

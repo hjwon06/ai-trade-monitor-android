@@ -23,6 +23,9 @@ object ChartGeometry {
     const val MAX_COUNT = 300f
     const val PRICE_PAD = 0.06
 
+    /** 눈금 간격의 가수 후보(1 · 2 · 5). */
+    private val MANTISSAS = doubleArrayOf(1.0, 2.0, 5.0)
+
     /** count 는 20 ~ min(300, size), first 는 0 ~ size-count. size < 20 이면 전부 보인다. */
     fun clamp(vp: Viewport, size: Int): Viewport {
         val count = clampCount(vp.count, size)
@@ -49,10 +52,16 @@ object ChartGeometry {
     fun zoom(vp: Viewport, factor: Float, focusRatio: Float, size: Int): Viewport {
         if (factor <= 0f || factor.isNaN()) return clamp(vp, size)
         val ratio = focusRatio.coerceIn(0f, 1f)
-        val focusBar = vp.first + ratio * vp.count
-        val newCount = vp.count / factor
-        return clamp(Viewport(focusBar - ratio * newCount, newCount), size)
+        val newCount = zoomCount(vp.count, factor)
+        return clamp(Viewport(zoomFirst(vp.first, vp.count, newCount, ratio), newCount), size)
     }
+
+    /** [zoom] 의 count 쪽. 확대 식은 이 두 함수가 유일하다 — 화면 쪽은 복사하지 말고 이걸 부른다(객체 없이 숫자만). */
+    fun zoomCount(count: Float, factor: Float): Float = count / factor
+
+    /** [zoom] 의 first 쪽. 포커스 지점([focusRatio] 0~1)의 봉 번호가 확대 전후로 같도록 맞춘다. clamp 전 값. */
+    fun zoomFirst(first: Float, count: Float, newCount: Float, focusRatio: Float): Float =
+        first + focusRatio * count - focusRatio * newCount
 
     /** [dxBars] 만큼 오른쪽(양수)으로 이동. 화면을 오른쪽으로 끌면 지난 봉이 보이므로 호출부가 부호를 정한다. */
     fun pan(vp: Viewport, dxBars: Float, size: Int): Viewport =
@@ -113,17 +122,30 @@ object ChartGeometry {
         return count
     }
 
-    /** 1 · 2 · 5 × 10^k 눈금 간격. 구간이 잘못됐으면 NaN. */
+    /**
+     * 1 · 2 · 5 × 10^k 중 눈금 개수가 [n] 에 가장 가까운 간격. 같은 거리면 큰 간격(눈금이 적은 쪽).
+     * 구간이 잘못됐으면 NaN. (올림으로 고르면 개수가 2개까지 줄 수 있어 개수를 직접 세어 고른다.)
+     */
     private fun niceStep(min: Double, max: Double, n: Int): Double {
         if (!(max > min) || n <= 0 || min.isNaN() || max.isNaN()) return Double.NaN
-        val raw = (max - min) / n
-        val pow10 = 10.0.pow(floor(log10(raw)))
-        val f = raw / pow10
-        return pow10 * when {
-            f <= 1.0 -> 1.0
-            f <= 2.0 -> 2.0
-            f <= 5.0 -> 5.0
-            else -> 10.0
+        val decade = floor(log10((max - min) / n))
+        var best = Double.NaN
+        var bestGap = Long.MAX_VALUE
+        // 목표 간격 주변 3자리 × 1 · 2 · 5. 작은 간격부터 보며 <= 로 비교해 같은 거리면 큰 쪽이 남는다.
+        var k = decade - 1
+        while (k <= decade + 1) {
+            val base = 10.0.pow(k)
+            for (m in MANTISSAS) {
+                val step = base * m
+                val count = floor(max / step) - ceil(min / step) + 1
+                val gap = abs(count.toLong() - n)
+                if (gap <= bestGap) {
+                    bestGap = gap
+                    best = step
+                }
+            }
+            k += 1.0
         }
+        return best
     }
 }

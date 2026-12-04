@@ -1,5 +1,6 @@
 package io.github.hjwon06.stockchart.chart
 
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -14,6 +15,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import io.github.hjwon06.stockchart.core.Candle
 import io.github.hjwon06.stockchart.core.MovingAverage
+import io.github.hjwon06.stockchart.core.ReplayMarkers
 import io.github.hjwon06.stockchart.core.Period
 import io.github.hjwon06.stockchart.core.PriceFormat
 import io.github.hjwon06.stockchart.core.ReplayFrame
@@ -50,6 +52,7 @@ class ChartActivity : AppCompatActivity() {
     private var ledger: LedgerData? = null
     private var lookup: DecisionLookup? = null
     private var episodes: List<Episode> = emptyList()
+    private var allMarkers: List<TradeMarker> = emptyList() // 재생 중에는 이 중 커서까지만 layer 에 올린다
 
     private var clock: ReplayClock? = null
     private var perfRunning = false
@@ -68,6 +71,15 @@ class ChartActivity : AppCompatActivity() {
         replayNotice.visibility = View.GONE
         perfInfo.visibility = View.GONE
         findViewById<View>(R.id.replayButton).setOnClickListener { startReplay() }
+        // 성능 시험 버튼은 debug 빌드에서만 (빌드 파일 대신 앱 플래그로 판별)
+        findViewById<View>(R.id.perfButton).apply {
+            visibility = if (isDebuggable()) View.VISIBLE else View.GONE
+            setOnClickListener {
+                if (perfRunning || summary == null) return@setOnClickListener
+                stopReplay()
+                lifecycleScope.launch { runPerf() }
+            }
+        }
         markerLayer = MarkerLayer(resources.displayMetrics.density)
         whyPanel = WhyPanel(findViewById(android.R.id.content)) { closeWhy() }
         chartView.markerLayer = markerLayer
@@ -104,6 +116,8 @@ class ChartActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun isDebuggable(): Boolean = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
     /** 일봉만 보인다. */
     private suspend fun show() {
         val candles = summary?.series?.candles?.get(Period.D) ?: return
@@ -118,6 +132,8 @@ class ChartActivity : AppCompatActivity() {
     private suspend fun loadMarkers(code: String) {
         val candles = summary?.series?.candles?.get(Period.D) ?: return
         val data = LedgerRepository(this).load().getOrNull() ?: return
+        // 보유선: holdings 에 이 종목이 있으면 평단 · 손절 · (익절 전이면) 절반 익절. 거래가 없어도 그린다.
+        chartView.setHolding(data.holdings.items.firstOrNull { it.code == code && it.qty > 0L })
         val built = withContext(Dispatchers.Default) {
             val set = TradeMarkers.build(code, data.trades.entries, setOf(AI_BOOK), candles.map { it.date })
             Triple(set.markers, DecisionLookup(data.decisions.items), Episodes.build(data.trades.entries))
@@ -126,6 +142,7 @@ class ChartActivity : AppCompatActivity() {
         ledger = data
         lookup = built.second
         episodes = built.third
+        allMarkers = built.first
         markerLayer.markers = built.first
         chartView.invalidate()
         val date = intent.getStringExtra(EXTRA_DATE)?.takeIf { DATE_FORMAT.matches(it) } ?: return
@@ -155,9 +172,8 @@ class ChartActivity : AppCompatActivity() {
         val daily = summary?.series?.candles?.get(Period.D) ?: return
         if (daily.isEmpty() || perfRunning) return
         stopReplay()
-        // 재생 중에는 표식 · 판을 숨긴다(재생 표식은 다음 판)
+        // 판은 닫고 시작한다. 표식은 켜 둔 채 재생 커서까지의 것만 올린다(showFrame)
         closeWhy()
-        markerLayer.visible = false
         val tape = ReplayTape(daily, (daily.size - ReplayClock.BARS).coerceAtLeast(0))
         replayNotice.visibility = View.VISIBLE
         // 마지막 프레임은 원래 봉과 같아서, 끝나면 안내만 숨기면 실제 일봉 화면이 된다
@@ -168,13 +184,17 @@ class ChartActivity : AppCompatActivity() {
     private fun stopReplay() {
         clock?.stop()
         clock = null
-        markerLayer.visible = true
+        // 재생이 끝나거나 멈추면 표식 전부 · 머리는 일봉 마지막 값으로 되돌린다
+        markerLayer.markers = allMarkers
+        summary?.let { if (!perfRunning) bindHeader(it) }
         chartView.invalidate()
         replayNotice.visibility = View.GONE
     }
 
-    /** [frame] 의 봉까지만 차트에 넣는다. 뒤의 봉은 아직 없다. */
+    /** [frame] 의 봉까지만 차트에 넣는다. 뒤의 봉은 아직 없다. 표식도 이 봉까지 · 머리 종가 · 전일비도 이 봉 값. */
     private fun showFrame(daily: List<Candle>, frame: ReplayFrame) {
+        markerLayer.markers = ReplayMarkers.upTo(allMarkers, frame.index)
+        summary?.let { bindHeader(StockSummary(it.series, frame)) }
         val n = frame.index + 1
         val shown = ArrayList<Candle>(n)
         for (i in 0 until frame.index) shown.add(daily[i])
@@ -186,6 +206,12 @@ class ChartActivity : AppCompatActivity() {
     /** 가짜 1분봉 [PERF_CANDLES] 개를 [PERF_SWEEP_MS] 동안 처음부터 끝까지 고르게 넘기며 프레임 시간을 잰다. */
     private suspend fun runPerf() {
         perfRunning = true
+        // 가짜 봉에는 이 종목의 표식 · 보유선이 맞지 않는다. 머리도 종목 대신 시험 이름으로.
+        closeWhy()
+        markerLayer.markers = emptyList()
+        chartView.setHolding(null)
+        perfInfo.visibility = View.GONE
+        bindPerfHeader()
         val (candles, mas) = withContext(Dispatchers.Default) {
             val data = SyntheticCandles.generate(PERF_CANDLES, PERF_SEED)
             val closes = LongArray(data.size) { data[it].close }
@@ -227,24 +253,27 @@ class ChartActivity : AppCompatActivity() {
     private fun finishPerf(candleCount: Int, samples: FrameSamples) {
         stopPerf()
         val sorted = samples.sorted()
-        val head = "시험 데이터 ${PriceFormat.won(candleCount.toLong())}봉"
-        if (sorted.isEmpty()) {
-            Log.i(PERF_TAG, "candles=$candleCount frames=0")
-            perfInfo.text = "$head · 측정값 없음"
+        // 화면 줄을 그대로 logcat 에도 낸다. scripts/ci_screens.sh 가 logcat 의 "candles=" 를 기다려서 앞에 붙인다.
+        val line = if (sorted.isEmpty()) {
+            getString(R.string.perf_none)
         } else {
-            val p50 = percentileMs(sorted, 0.50)
-            val p95 = percentileMs(sorted, 0.95)
-            val max = sorted[sorted.size - 1] / 1_000_000.0
-            Log.i(
-                PERF_TAG,
-                String.format(
-                    Locale.US, "candles=%d frames=%d p50=%.1fms p95=%.1fms max=%.1fms",
-                    candleCount, sorted.size, p50, p95, max,
-                ),
+            getString(
+                R.string.perf_result,
+                ms(percentileMs(sorted, 0.50)), ms(percentileMs(sorted, 0.95)), ms(sorted[sorted.size - 1] / 1_000_000.0),
             )
-            perfInfo.text = String.format(Locale.US, "%s · p50 %.1f ms · p95 %.1f ms", head, p50, p95)
         }
+        Log.i(PERF_TAG, "candles=$candleCount frames=${sorted.size} $line")
+        perfInfo.text = line
         perfInfo.visibility = View.VISIBLE
+    }
+
+    private fun ms(value: Double): String = String.format(Locale.US, "%.1f", value)
+
+    private fun bindPerfHeader() {
+        findViewById<TextView>(R.id.header_name).text = getString(R.string.perf_head, PriceFormat.won(PERF_CANDLES.toLong()))
+        findViewById<TextView>(R.id.header_code).text = ""
+        findViewById<TextView>(R.id.header_close).text = ""
+        findViewById<TextView>(R.id.header_change).text = ""
     }
 
     /** 올림 순위 방식: n 개 중 p 분위 = 정렬 후 ceil(p * n) 번째. */
