@@ -26,7 +26,7 @@ class StopMeter @JvmOverloads constructor(
         color = ContextCompat.getColor(context, R.color.text_secondary)
         alpha = 70
     }
-    private val tick =Paint().apply { color = ContextCompat.getColor(context, R.color.text_primary) }
+    private val tick = Paint().apply { color = ContextCompat.getColor(context, R.color.text_primary) }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, R.color.text_secondary)

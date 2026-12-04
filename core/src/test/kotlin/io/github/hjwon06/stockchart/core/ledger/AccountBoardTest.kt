@@ -85,7 +85,7 @@ class AccountBoardTest {
     }
 
     @Test
-    fun periodsWithoutPointsAreNullAndMarketGapIsNull() {
+    fun periodsWithoutPointsAreNull() {
         val b = Books("2026-10-12", "s", 1, 100, books.strategies, listOf(
             EquityPoint("2026-10-01", mapOf("ai" to 1, "kodex200" to 2)),
             EquityPoint("2026-10-05", mapOf("ai" to 3)),
@@ -98,6 +98,21 @@ class AccountBoardTest {
         assertEquals(null, t.ticks[0].period) // 같은 점에 눈금 둘 → 앞 눈금 기간은 비어 있다
         assertEquals(2, t.ticks[1].period!!.days)
         assertEquals(true, t.ticks[1].period!!.marketPct != null) // 10-05 점은 시장 없음, 10-12 점이 끝
+    }
+
+    @Test
+    fun periodWithoutMarketPointHasNullMarketPct() {
+        val b = Books("2026-10-12", "s", 1, 100, books.strategies, listOf(
+            EquityPoint("2026-10-01", mapOf("ai" to 1, "kodex200" to 2)),
+            EquityPoint("2026-10-05", mapOf("ai" to 3)),
+            EquityPoint("2026-10-12", mapOf("ai" to 4, "kodex200" to 5)),
+        ))
+        fun change(date: String) = RuleChange(date, "am", "change", "t", listOf("d"), "r")
+        val log = rules.copy(items = listOf(rules.items[0], change("2026-10-05"), change("2026-10-12")))
+        val t = AccountBoard.build(b, trades, holdings, log)
+        val period = t.ticks[0].period!! // 첫 눈금 = 10-05 기간 = 10-05 점 하나, 그 점에 시장 장부가 없다
+        assertEquals(null, period.marketPct)
+        assertEquals(200.0, period.aiPct, 0.001) // 기준은 바뀐 날 전 마지막 점(ai 1) → 3
     }
 
     @Test
