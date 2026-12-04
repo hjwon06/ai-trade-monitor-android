@@ -12,4 +12,18 @@
     <string name="account_wins">이김 %d</string>
     <string name="account_monthly_head">월별 판 것 손익</string>
     <string name="account_monthly_foot">먼저 산 것부터 판 것으로 셈, 수수료 · 세금 뺌, 보유분 제외</string>
+    <string name="tab_account">계좌</string>
+    <!-- 그래프 선 끝 꼬리표 -->
+    <string name="account_ai_tail">AI %s</string>
+    <string name="account_graph_desc">AI 계좌 평가금액과 시장 기준선 그래프</string>
+    <!-- %1$s 날짜 mm-dd, %2$s 제목 -->
+    <string name="account_change_title">%1$s %2$s</string>
+    <string name="account_recent_head">최근 AI 매매</string>
+    <!-- %1$s 종목, %2$s 날짜 mm-dd, %3$s 매수/매도 -->
+    <string name="account_recent_line">%1$s · %2$s · %3$s</string>
+    <string name="account_recent_hint">누르면 그날 차트와 판단 이유</string>
+    <string name="account_won_man">%s만원</string>
+    <string name="account_won">%s원</string>
+    <!-- %1$s 월, %2$s 금액 -->
+    <string name="account_month_item">%1$s월 %2$s</string>
 </resources>
