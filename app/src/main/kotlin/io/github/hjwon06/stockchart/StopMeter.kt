@@ -12,7 +12,8 @@ import io.github.hjwon06.stockchart.core.PriceFormat
 
 /**
  * 손절가 ~ 절반 익절가 사이의 눈금자. 평단은 세로 눈금, 현재가는 점.
- * 현재가가 두 끝 밖이면 눈금자를 그만큼 넓혀 점이 잘리지 않게 한다. 양 끝 가격은 막대 아래 12sp 글자.
+ * 현재가가 두 끝 밖이면 눈금자를 그만큼 넓혀 점이 잘리지 않게 한다. 양 끝 가격은 각자 막대 끝 아래 12sp 글자,
+ * 겹치면 두 줄이라 높이는 글자 줄 수에 따라 달라진다(wrap_content).
  */
 class StopMeter @JvmOverloads constructor(
     context: Context,
@@ -39,22 +40,61 @@ class StopMeter @JvmOverloads constructor(
         this.avg = avg
         this.take = takeProfit
         this.now = current
+        leftText = context.getString(R.string.meter_stop, PriceFormat.won(stop))
+        rightText = context.getString(R.string.meter_tp, PriceFormat.won(take))
         contentDescription = context.getString(
             R.string.meter_desc,
             PriceFormat.won(stop), PriceFormat.won(avg), PriceFormat.won(current), PriceFormat.won(takeProfit),
         )
+        requestLayout()
         invalidate()
+    }
+
+    private val pad = 8f * density
+    private val cy = 14f * density
+    private val labelGap = 8f * density
+    private val labelTop get() = cy + 14f * density
+    private val lineH get() = label.descent() - label.ascent()
+
+    private var leftText = ""
+    private var rightText = ""
+
+    /** 막대 끝 x 두 개와 양끝 글자가 놓일 자리. 글자가 겹치면 익절 글자는 둘째 줄로 내린다. */
+    private class Plan(val leftX: Float, val rightX: Float, val twoRows: Boolean)
+
+    private fun xOf(price: Long, w: Float): Float {
+        val lo = minOf(stop, now, avg, take).toDouble()
+        val hi = maxOf(stop, now, avg, take).toDouble()
+        val span = if (hi > lo) hi - lo else 1.0
+        return pad + ((price - lo) / span).toFloat() * (w - 2 * pad)
+    }
+
+    /**
+     * 글자는 각자 막대 끝 아래: 손절은 왼쪽 끝을 손절 위치에, 익절은 오른쪽 끝을 익절 위치에 맞춘다.
+     * 화면 밖으로 나가면 안쪽으로 붙이고, 두 글자가 겹치면(사이 8dp 미만) 익절 글자만 둘째 줄.
+     */
+    private fun plan(w: Float): Plan {
+        val sx = xOf(stop, w)
+        val tx = xOf(take, w)
+        val lw = label.measureText(leftText)
+        val rw = label.measureText(rightText)
+        val leftX = sx.coerceIn(0f, maxOf(w - lw, 0f))
+        val rightX = (tx - rw).coerceIn(0f, maxOf(w - rw, 0f))
+        return Plan(leftX, rightX, leftX + lw + labelGap > rightX)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val rows = if (plan(w.toFloat()).twoRows) 2 else 1
+        val want = (labelTop + lineH * rows + 2f * density).toInt()
+        setMeasuredDimension(w, resolveSize(want, heightMeasureSpec))
     }
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
-        val pad = 8f * density
-        val lo = minOf(stop, now, avg, take).toDouble()
-        val hi = maxOf(stop, now, avg, take).toDouble()
-        val span = if (hi > lo) hi - lo else 1.0
-        fun x(price: Long): Float = pad + ((price - lo) / span).toFloat() * (w - 2 * pad)
+        val p = plan(w)
+        fun x(price: Long): Float = xOf(price, w)
 
-        val cy = 14f * density
         val barH = 8f * density
         rect.set(x(stop), cy - barH / 2, x(take), cy + barH / 2)
         canvas.drawRoundRect(rect, 4f * density, 4f * density, track)
@@ -69,11 +109,9 @@ class StopMeter @JvmOverloads constructor(
         )
         canvas.drawCircle(x(now), cy, 7f * density, dot)
 
-        // 양 끝 가격은 가장자리 밖으로 나가지 않게 정렬
-        val base = cy + 10f * density + 4f * density - label.ascent()
-        val left = context.getString(R.string.meter_stop, PriceFormat.won(stop))
-        val right = context.getString(R.string.meter_tp, PriceFormat.won(take))
-        canvas.drawText(left, 0f, base, label)
-        canvas.drawText(right, w - label.measureText(right), base, label)
+        // 양 끝 가격은 각자 막대 끝 아래
+        val base = labelTop - label.ascent()
+        canvas.drawText(leftText, p.leftX, base, label)
+        canvas.drawText(rightText, p.rightX, if (p.twoRows) base + lineH else base, label)
     }
 }
