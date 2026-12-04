@@ -75,7 +75,8 @@ class ChartActivity : AppCompatActivity() {
         findViewById<View>(R.id.perfButton).apply {
             visibility = if (isDebuggable()) View.VISIBLE else View.GONE
             setOnClickListener {
-                if (perfRunning || summary == null) return@setOnClickListener
+                if (perfRunning) return@setOnClickListener
+                hideMissing()
                 stopReplay()
                 lifecycleScope.launch { runPerf() }
             }
@@ -92,22 +93,45 @@ class ChartActivity : AppCompatActivity() {
 
         // 밖(adb · 다른 앱)에서 온 값은 StockRepository 가 assets/ledger/candles 에 있는 코드인지 걸러 준다
         val code = intent.getStringExtra(EXTRA_CODE) ?: DEFAULT_CODE
+        findViewById<View>(R.id.missing_close).setOnClickListener { finish() }
         lifecycleScope.launch {
+            // 성능 시험은 가짜 봉이라 시세 파일이 없어도 한다
+            if (intent.getBooleanExtra(EXTRA_PERF, false)) {
+                runPerf()
+                return@launch
+            }
+            val repo = StockRepository(this@ChartActivity)
+            if (!repo.has(code)) {
+                showMissing(code)
+                return@launch
+            }
             try {
-                summary = StockSummary(StockRepository(this@ChartActivity).load(code))
+                summary = StockSummary(repo.load(code))
             } catch (e: Exception) {
                 finish()
                 return@launch
             }
             bindHeader(summary!!)
-            if (intent.getBooleanExtra(EXTRA_PERF, false)) {
-                runPerf()
-            } else {
-                show()
-                loadMarkers(summary!!.series.code)
-                if (intent.getBooleanExtra(EXTRA_REPLAY, false)) startReplay()
-            }
+            show()
+            loadMarkers(summary!!.series.code)
+            if (intent.getBooleanExtra(EXTRA_REPLAY, false)) startReplay()
         }
+    }
+
+    /** 시세 파일이 없는 종목: 차트 자리에 이유 한 칸. 머리의 이름은 장부(trades names)에서, 없으면 코드. */
+    private suspend fun showMissing(code: String) {
+        val name = LedgerRepository(this).load().getOrNull()?.trades?.names?.get(code) ?: code
+        findViewById<TextView>(R.id.header_name).text = name
+        findViewById<TextView>(R.id.header_code).text = code
+        findViewById<View>(R.id.replayButton).visibility = View.GONE
+        chartView.visibility = View.GONE
+        findViewById<View>(R.id.missing_panel).visibility = View.VISIBLE
+    }
+
+    /** 성능 시험 단추가 이유 칸을 걷고 차트 자리를 되돌린다. */
+    private fun hideMissing() {
+        findViewById<View>(R.id.missing_panel).visibility = View.GONE
+        chartView.visibility = View.VISIBLE
     }
 
     override fun onDestroy() {
