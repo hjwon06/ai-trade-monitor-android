@@ -48,7 +48,10 @@
 - `rejections[]`: `{strategy, code, reason}` — 사유는 서버 원문(예: `10 held, limit 10`)
 
 ### journals.json — AI 매매일지
-`{as_of, items[]}` 최신순 — `{date, title, summary[], lessons[], body_md}`. 본문은 `## 제목` 과 `- 항목` 두 가지 모양만 쓴다
+`{as_of, items[]}` 최신순 — `{date, title, summary[], lessons[], body_md}`. 본문은 `## 제목` · `- 항목` · `  - 하위 항목` · `|` 표 · 문단을 쓴다(MdBlocks)
+
+### rule_changes.json — AI 장부 규칙이 바뀐 날
+`{as_of, book, source, items[]}` 오래된 순 — `{date, session(am|pm), kind(start|change), title, detail[], ref}`. `date` 는 그 규칙이 처음 적용된 거래일(머지 시각 다음의 첫 회차), `ref` 는 auto-trader 머지 커밋. 서버 장부에서 내보낸 것이 아니라 auto-trader git 이력을 루미가 읽어 적은 것이다(2026-12-04, 회차 시각 오전 08:40 · 오후 12:30 기준). 11-27 이후 AI 장부 매도에 source `decision` 이 0건인 것으로 'AI 판단으로는 안 팖'을 장부에서 확인했다
 
 ### candles/{code}.json — 차트용 일봉
 `{code, name, source, fetched_at, fields, D[], W[], M[]}` — 장부에 나온 종목 전부, 2026-07-01 ~ 마지막 거래일. `D` 한 줄 = `[yyyyMMdd, 시, 고, 저, 종, 거래량]`, W · M 은 비어 있다
