@@ -2,9 +2,7 @@ package io.github.hjwon06.stockchart
 
 import android.content.Context
 import android.content.Intent
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import io.github.hjwon06.stockchart.chart.ChartActivity
@@ -13,13 +11,13 @@ import io.github.hjwon06.stockchart.core.ledger.Holding
 import java.util.Locale
 
 /**
- * 종목 탭 위쪽의 보유 카드 한 장. 평단 → 현재가 · 손절 ~ 익절 눈금자([StopMeter]) · 보유 기한.
+ * 종목 탭 위쪽의 보유 카드 한 장([StockListAdapter] 가 펼친 item_holding 에 채운다). 평단 → 현재가 · 손절 ~ 익절 눈금자([StopMeter]) · 보유 기한.
  * 숫자는 holdings.json 값 그대로이고 글자로만 바꾼다. 누르면 그 종목 차트 — [openDate] 가 있으면 그날 표식을 골라 연다.
  */
 object HoldingCard {
 
-    fun create(context: Context, parent: ViewGroup, h: Holding, openDate: String?): View {
-        val card = LayoutInflater.from(context).inflate(R.layout.item_holding, parent, false)
+    fun bind(card: View, h: Holding, openDate: String?) {
+        val context = card.context
         card.findViewById<TextView>(R.id.hold_name).text = h.name
         card.findViewById<TextView>(R.id.hold_code).text = h.code
         card.findViewById<TextView>(R.id.hold_pnl).apply {
@@ -38,7 +36,6 @@ object HoldingCard {
             if (openDate != null) open.putExtra(ChartActivity.EXTRA_DATE, openDate)
             context.startActivity(open)
         }
-        return card
     }
 
     /** 오르면 빨강 · 내리면 파랑 · 0 은 회색. */
