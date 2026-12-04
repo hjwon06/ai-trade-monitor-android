@@ -132,7 +132,7 @@ class ChartActivity : AppCompatActivity() {
         val onDay = built.first.filter { it.date == date }
         val pick = onDay.firstOrNull { it.side == Side.BUY } ?: onDay.firstOrNull() ?: return
         // 처음 화면(마지막 60봉) 밖의 날이면 그 봉이 가운데 오게 옮긴다
-        chartView.setViewport((pick.candleIndex - INITIAL_SHOWN / 2).coerceAtLeast(0).toFloat(), INITIAL_SHOWN)
+        chartView.setViewport((pick.candleIndex - INITIAL_SHOWN / 2).coerceAtLeast(0f).toFloat(), INITIAL_SHOWN)
         selectMarker(pick)
     }
 
