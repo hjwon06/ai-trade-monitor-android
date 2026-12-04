@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -14,33 +13,30 @@ import androidx.lifecycle.lifecycleScope
 import io.github.hjwon06.stockchart.chart.ChartActivity
 import io.github.hjwon06.stockchart.core.PriceFormat
 import io.github.hjwon06.stockchart.core.ledger.Holding
-import io.github.hjwon06.stockchart.core.ledger.Order
-import io.github.hjwon06.stockchart.core.ledger.Session
-import io.github.hjwon06.stockchart.core.ledger.Side
 import io.github.hjwon06.stockchart.core.ledger.TodayBoard
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.math.abs
 
 /**
- * 아래 탭 2개(오늘 · 보유)와 화면 자리. 장부는 [LedgerRepository] 가 한 번 읽어 둔 것을 쓰고,
- * 숫자는 [TodayBoard] 가 낸 그대로 보여 준다(여기서 다시 계산하지 않는다).
+ * 아래 탭 4개(계좌 · 종목 · 보유 · 일지)와 화면 자리. 장부는 [LedgerRepository] 가 한 번 읽어 둔 것을 쓴다.
+ * 계좌 탭은 [AccountScreen] 이 그린다. 보유 탭은 다음 판에서 종목 탭으로 합친다.
  */
 class MainActivity : AppCompatActivity() {
 
     private enum class Tab(val extra: String) {
-        TODAY("today"), STOCKS("stocks"), HOLDINGS("holdings"), JOURNAL("journal")
+        ACCOUNT("account"), STOCKS("stocks"), HOLDINGS("holdings"), JOURNAL("journal")
     }
 
     private lateinit var status: TextView
-    private lateinit var todayScreen: View
+    private lateinit var accountScreen: View
+    private lateinit var account: AccountScreen
     private lateinit var stocksScreen: View
     private lateinit var holdingsScreen: View
     private lateinit var journalScreen: View
     private lateinit var stockList: StockListScreen
     private lateinit var journalList: JournalListScreen
     private lateinit var tabViews: Map<Tab, TextView>
-    private var tab = Tab.TODAY
+    private var tab = Tab.ACCOUNT
     private var loaded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,24 +44,32 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         status = findViewById(R.id.status)
-        todayScreen = findViewById(R.id.screen_today)
+        // activity_main 은 이 판의 담당 밖이라 옛 오늘 자리(screen_today)를 계좌 화면으로 바꿔 끼운다.
+        val oldToday = findViewById<View>(R.id.screen_today)
+        val slot = oldToday.parent as ViewGroup
+        val at = slot.indexOfChild(oldToday)
+        slot.removeView(oldToday)
+        accountScreen = LayoutInflater.from(this).inflate(R.layout.screen_account, slot, false)
+        slot.addView(accountScreen, at)
+        account = AccountScreen(this, accountScreen)
+        findViewById<TextView>(R.id.tab_today).setText(R.string.tab_account)
         stocksScreen = findViewById(R.id.screen_stocks)
         holdingsScreen = findViewById(R.id.screen_holdings)
         journalScreen = findViewById(R.id.screen_journal)
         stockList = StockListScreen(this, stocksScreen)
         journalList = JournalListScreen(this, journalScreen)
         tabViews = mapOf(
-            Tab.TODAY to findViewById(R.id.tab_today),
+            Tab.ACCOUNT to findViewById(R.id.tab_today),
             Tab.STOCKS to findViewById(R.id.tab_stocks),
             Tab.HOLDINGS to findViewById(R.id.tab_holdings),
             Tab.JOURNAL to findViewById(R.id.tab_journal),
         )
         tabViews.forEach { (t, v) -> v.setOnClickListener { select(t) } }
 
-        // CI 캡처가 extra tab 으로 바로 연다. 모르는 값은 오늘 탭.
+        // CI 캡처가 extra tab 으로 바로 연다. 모르는 값은 계좌 탭.
         tab = savedInstanceState?.getString(STATE_TAB)?.let(::tabOf)
             ?: intent.getStringExtra(EXTRA_TAB)?.let(::tabOf)
-            ?: Tab.TODAY
+            ?: Tab.ACCOUNT
         paint()
 
         lifecycleScope.launch {
@@ -74,7 +78,7 @@ class MainActivity : AppCompatActivity() {
                 return@launch
             }
             val board = ledger.board
-            bindToday(board, ledger)
+            account.bind(ledger)
             bindHoldings(board, ledger)
             stockList.bind(ledger)
             journalList.bind(ledger)
@@ -105,120 +109,10 @@ class MainActivity : AppCompatActivity() {
             v.isSelected = on
         }
         status.visibility = if (loaded) View.GONE else View.VISIBLE
-        todayScreen.visibility = if (loaded && tab == Tab.TODAY) View.VISIBLE else View.GONE
+        accountScreen.visibility = if (loaded && tab == Tab.ACCOUNT) View.VISIBLE else View.GONE
         stocksScreen.visibility = if (loaded && tab == Tab.STOCKS) View.VISIBLE else View.GONE
         holdingsScreen.visibility = if (loaded && tab == Tab.HOLDINGS) View.VISIBLE else View.GONE
         journalScreen.visibility = if (loaded && tab == Tab.JOURNAL) View.VISIBLE else View.GONE
-    }
-
-    // ---- 오늘 -------------------------------------------------------------------------------
-
-    private fun bindToday(board: TodayBoard, ledger: LedgerData) {
-        findViewById<TextView>(R.id.today_sub).text =
-            getString(R.string.today_sub, shortDate(ledger.today.date))
-
-        findViewById<TextView>(R.id.margin_value).apply {
-            text = signedWon(board.marginWon)
-            setTextColor(signColor(board.marginWon.toDouble()))
-        }
-        // 진행률 0~1 을 막대 두 칸의 무게로
-        val p = board.progress.coerceIn(0.0, 1.0).toFloat()
-        weight(R.id.margin_bar_fill, p)
-        weight(R.id.margin_bar_rest, 1f - p)
-        findViewById<TextView>(R.id.margin_target).text = getString(
-            R.string.margin_target, PriceFormat.won(board.targetWon), PriceFormat.won(board.remainingWon),
-        )
-        findViewById<TextView>(R.id.margin_trades).text = board.avgTradePct?.let {
-            getString(R.string.margin_trades, board.closedTrades, signedPct(it))
-        } ?: getString(R.string.margin_trades_none, board.closedTrades)
-        findViewById<TextView>(R.id.margin_others).text = getString(
-            R.string.margin_others,
-            board.otherBooks.joinToString(" · ") { "${it.label} ${signedWon(it.marginWon)}" },
-        )
-
-        bindRanking(board)
-        bindSessions(board, ledger)
-
-        val h = board.holdings
-        findViewById<TextView>(R.id.holdings_card_title).text = getString(
-            R.string.holdings_card, ledger.holdings.items.size, PriceFormat.won(h.evalWon), signedPct(h.pnlPct),
-        )
-        findViewById<TextView>(R.id.holdings_card_cash).text =
-            getString(R.string.holdings_cash, PriceFormat.won(ledger.holdings.cash))
-        findViewById<View>(R.id.holdings_card).setOnClickListener { select(Tab.HOLDINGS) }
-    }
-
-    private fun weight(id: Int, w: Float) {
-        val v = findViewById<View>(id)
-        v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).also { it.weight = w }
-    }
-
-    private fun bindRanking(board: TodayBoard) {
-        val list = findViewById<ViewGroup>(R.id.rank_list)
-        list.removeAllViews()
-        val maxAbs = board.ranking.maxOfOrNull { abs(it.returnPct) } ?: 0.0
-        board.ranking.forEachIndexed { i, s ->
-            val row = LayoutInflater.from(this).inflate(R.layout.item_rank, list, false)
-            row.findViewById<TextView>(R.id.rank_no).text = "${i + 1}"
-            row.findViewById<TextView>(R.id.rank_name).text = s.label
-            row.findViewById<TextView>(R.id.rank_start).text =
-                getString(R.string.rank_start, shortDate(s.startDate))
-            row.findViewById<TextView>(R.id.rank_pct).apply {
-                text = signedPct(s.returnPct)
-                setTextColor(signColor(s.returnPct))
-            }
-            row.findViewById<ReturnBar>(R.id.rank_bar).set(s.returnPct, maxAbs)
-            list.addView(row)
-        }
-    }
-
-    private fun bindSessions(board: TodayBoard, ledger: LedgerData) {
-        val list = findViewById<ViewGroup>(R.id.session_list)
-        list.removeAllViews()
-        // 오더 줄은 AI 장부(실제 모의계좌)만. 가상 장부 이름이 아닌 strategy 는 강제 매도 주문이라 AI 장부 것이다.
-        val virtual = ledger.books.strategies.map { it.name }.filter { it != AI_BOOK }.toSet()
-        ledger.today.sessions.forEachIndexed { i, s ->
-            val view = LayoutInflater.from(this).inflate(R.layout.item_session, list, false)
-            val orders = s.orders.filter { it.strategy !in virtual }
-            view.findViewById<TextView>(R.id.session_name).text = sessionName(s)
-            view.findViewById<TextView>(R.id.session_funnel).text = getString(
-                R.string.session_funnel,
-                PriceFormat.won(s.candidates),
-                PriceFormat.won(s.ai["BUY"] ?: 0L),
-                s.rulePassed?.let { PriceFormat.won(it) } ?: "-",
-                board.sessions[i].bought,
-            )
-            val box = view.findViewById<ViewGroup>(R.id.session_orders)
-            if (orders.isEmpty()) {
-                box.addView(
-                    TextView(this).apply {
-                        setText(R.string.session_no_orders)
-                        textSize = 14f
-                        setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
-                    },
-                )
-            }
-            orders.forEach { box.addView(orderRow(box, it)) }
-            list.addView(view)
-        }
-    }
-
-    private fun orderRow(parent: ViewGroup, o: Order): View {
-        val row = LayoutInflater.from(this).inflate(R.layout.item_order, parent, false)
-        val buy = o.side == Side.BUY
-        row.findViewById<TextView>(R.id.order_name).text = o.name
-        row.findViewById<TextView>(R.id.order_side).apply {
-            text = getString(R.string.order_line, getString(if (buy) R.string.side_buy else R.string.side_sell), o.qty)
-            setTextColor(ContextCompat.getColor(context, if (buy) R.color.price_up else R.color.price_down))
-        }
-        row.findViewById<TextView>(R.id.order_reason).text = if (buy) "" else SourceLabels.of(o.source)
-        return row
-    }
-
-    private fun sessionName(s: Session): String = when (s.session) {
-        "am" -> getString(R.string.session_am)
-        "pm" -> getString(R.string.session_pm)
-        else -> s.session
     }
 
     // ---- 보유 -------------------------------------------------------------------------------
@@ -290,6 +184,5 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_TAB = "tab"
         private const val STATE_TAB = "tab"
-        private const val AI_BOOK = "ai"
     }
 }
