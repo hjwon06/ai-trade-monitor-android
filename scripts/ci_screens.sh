@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CI 에뮬레이터에서 앱 화면을 찍는다 — 화면 검증용(GitHub Actions screens 잡이 부른다)
 # 결과: screens/*.png · perf.log · errors.log (아티팩트 'screens')
-# 탭은 extra tab 으로 연다. 아직 없는 탭 이름은 앱이 오늘 탭으로 연다(그 사진은 오늘 탭과 같다).
+# 탭은 extra tab 으로 연다(account · stocks · journal). 모르는 이름은 앱이 계좌 탭으로 연다.
 set -u
 PKG=io.github.hjwon06.stockchart
 mkdir -p screens
@@ -13,13 +13,28 @@ size=$(adb shell wm size | tr -d '\r' | awk '/Physical/{print $3}')
 W=${size%x*}; H=${size#*x}
 # 한 번 끌기는 느린 에뮬레이터에서 가끔 안 먹는다(run 14 오늘 탭) — 두 번 끈다
 up() { for _ in 1 2; do adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/2)) 500; sleep 1; done; sleep 1; }
-tab() { adb shell am start -S -W -n "$PKG/.MainActivity" --es tab "$1"; sleep 6; }
+# 장부 6파일을 다 읽기 전에는 '불러오는 중'만 보인다. 느린 에뮬레이터에서 6초를 넘긴 적이 있다(run 28 종목 탭)
+# — 화면 덤프에 그 글자가 없어질 때까지 2초씩 최대 20초 기다린다. 덤프가 실패하면 다시 본다.
+ready() {
+  for _ in $(seq 1 10); do
+    adb shell rm -f /sdcard/ui.xml
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    x=$(adb shell cat /sdcard/ui.xml 2>/dev/null)
+    case "$x" in *"<hierarchy"*) case "$x" in *"불러오는 중"*) ;; *) return 0 ;; esac ;; esac
+    sleep 2
+  done
+}
+tab() { adb shell am start -S -W -n "$PKG/.MainActivity" --es tab "$1"; sleep 4; ready; }
 
 # 설치 직후 첫 실행은 느려 검은 화면 · 끌기 무시가 나온다(run 14 · 15) — 한 번 띄워 데운다
-tab today
-tab today;    shot 01-today;    up; shot 01b-today-more
-tab stocks;   shot 02-stocks
-tab holdings; shot 03-holdings; up; shot 03b-holdings-more
+tab account
+tab account;  shot 01-account
+# 그래프 아래 11-27 눈금을 눌러 '규칙 바뀐 날' 설명 칸을 연다. 눈금은 그래프 안에 그린 것이라 화면 노드가 없어
+# 좌표로 누른다(1080x2400 에서 run 28 사진으로 잰 자리). 빗나가면 사진이 01-account 와 같다.
+adb shell input tap $((W*795/1080)) $((H*1290/2400)); sleep 2; shot 01c-account-rule
+tab stocks;   shot 02-stocks;   up; shot 02b-stocks-more
+# 보유 카드 8장 아래 '끝난 종목'까지 내려간다
+up; up; up; shot 02c-stocks-done
 tab journal;  shot 04-journal
 # 일지 하루치(표가 들어 있다). 날짜는 장부 기준 마지막 날
 adb shell am start -S -W -n "$PKG/.JournalActivity" --es date 2026-12-03; sleep 5
@@ -46,8 +61,9 @@ adb logcat -d -s StockChartPerf:I > screens/perf.log || true
 
 # 폴드6 커버 화면 폭(약 368dp)보다 좁은 360dp 에서 잘림을 본다: 945px / 2.625 = 360dp
 adb shell wm size 945x2100
-tab today;    shot 10-today-360dp
-tab holdings; shot 11-holdings-360dp
+tab account;  shot 10-account-360dp
+tab stocks;   shot 11-stocks-360dp
+tab journal;  shot 11b-journal-360dp
 adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930; sleep 5; shot 12-chart-360dp
 adb shell wm size reset
 

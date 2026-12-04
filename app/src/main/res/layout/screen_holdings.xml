@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 보유 탭은 종목 탭으로 합쳐졌다. 어디서도 쓰지 않는 빈 자리 — 루미가 git rm 해도 된다. -->
-<Space xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="0dp"
-    android:layout_height="0dp"
-    android:visibility="gone" />
