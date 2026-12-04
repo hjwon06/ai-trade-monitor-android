@@ -24,6 +24,9 @@ tab journal;  shot 04-journal
 # 일지 하루치(표가 들어 있다). 날짜는 장부 기준 마지막 날
 adb shell am start -S -W -n "$PKG/.JournalActivity" --es date 2026-12-03; sleep 5
 shot 04b-journal-day; up; shot 04c-journal-more
+adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 217590 --es date 2026-12-03
+# '왜 샀나' 판: date 가 오면 그날 표식을 골라 판을 연다(티엠씨 12-03 매수 · 같은 날 절반 익절)
+sleep 6; shot 05a-why
 adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930
 sleep 5; shot 05-chart
 # 길게 누르는 중에 찍는다 (십자선)
