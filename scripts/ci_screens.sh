@@ -25,6 +25,24 @@ ready() {
   done
 }
 tab() { adb shell am start -S -W -n "$PKG/.MainActivity" --es tab "$1"; sleep 4; ready; }
+# 화면 덤프에서 노드를 찾아 가운데를 누른다. $1 = 'id/<리소스 id>' 또는 화면 글자 그대로(예: 대한전선)
+node_xy() {
+  adb shell rm -f /sdcard/ui.xml
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb shell cat /sdcard/ui.xml 2>/dev/null | python3 -c '
+import re, sys
+key = sys.argv[1]
+for m in re.finditer(r"<node [^>]*>", sys.stdin.read()):
+    n = m.group(0)
+    hit = re.search(r"resource-id=\"[^\"]*:" + re.escape(key) + "\"", n) if key.startswith("id/") else ("text=\"" + key + "\"" in n)
+    b = re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", n)
+    if hit and b:
+        x1, y1, x2, y2 = map(int, b.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+' "$1"
+}
+tapnode() { xy=$(node_xy "$1"); if [ -n "$xy" ]; then adb shell input tap $xy; else echo "tapnode: $1 못 찾음"; fi; }
 
 # 설치 직후 첫 실행은 느려 검은 화면 · 끌기 무시가 나온다(run 14 · 15) — 한 번 띄워 데운다
 tab account
@@ -66,5 +84,23 @@ tab stocks;   shot 11-stocks-360dp
 tab journal;  shot 11b-journal-360dp
 adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930; sleep 5; shot 12-chart-360dp
 adb shell wm size reset
+
+# README 시연 녹화(제이 12-04 14:56 결정 — 에뮬레이터로 먼저, 너무 나쁘면 제이가 폴드6로).
+# 계좌 → 11-27 규칙 칸 → 종목 목록 → 보유 카드 → 차트(왜 샀나 · 끌기 · 십자선) → 일지. 사진을 다 찍은 뒤라 에뮬레이터가 덜 바쁘다
+tab account
+adb shell screenrecord --size 720x1600 --bit-rate 3000000 --time-limit 60 /sdcard/demo.mp4 & REC=$!
+sleep 3
+adb shell input tap $((W*795/1080)) $((H*1290/2400)); sleep 4
+tapnode id/tab_stocks; sleep 3
+adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/3)) 600; sleep 1.5
+adb shell input swipe $((W/2)) $((H/3)) $((W/2)) $((H*3/4)) 600; sleep 1.5
+tapnode 대한전선; sleep 4
+adb shell input swipe $((W/4)) $((H*2/5)) $((W*3/4)) $((H*2/5)) 700; sleep 2
+adb shell input swipe $((W/2)) $((H*2/5)) $((W/2)) $((H*2/5)) 2500; sleep 1.5
+adb shell input keyevent KEYCODE_BACK; sleep 2.5
+tapnode id/tab_journal; sleep 3.5
+adb shell pkill -INT screenrecord || true
+wait $REC; sleep 2
+adb pull /sdcard/demo.mp4 screens/demo.mp4 || true
 
 adb logcat -d '*:E' > screens/errors.log || true
