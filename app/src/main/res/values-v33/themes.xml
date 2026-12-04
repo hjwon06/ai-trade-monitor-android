@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 33+: 낱말(구) 단위 줄바꿈 + 글자 로케일 한국어(기기 언어와 관계없이). TextView 기본 꼴을 테마 한 곳에서 바꾼다. -->
+    <style name="Widget.StockChart.TextView" parent="android:Widget.Material.TextView">
+        <item name="android:lineBreakWordStyle">phrase</item>
+        <item name="android:textLocale">ko-KR</item>
+    </style>
+    <style name="Theme.StockChart" parent="Base.Theme.StockChart">
+        <item name="android:textViewStyle">@style/Widget.StockChart.TextView</item>
+    </style>
+</resources>

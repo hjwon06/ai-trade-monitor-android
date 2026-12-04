@@ -22,6 +22,8 @@
     <!-- %1$s 종목, %2$s 날짜 mm-dd, %3$s 매수/매도 -->
     <string name="account_recent_line">%1$s · %2$s · %3$s</string>
     <string name="account_recent_hint">누르면 그날 차트와 판단 이유</string>
+    <!-- 설명 칸 맨 아래 한 줄: %1$s 시작일, %2$s 끝일(mm-dd), %3$d 거래일 수. 뒤에 AI · 시장 꼬리표가 이어진다 -->
+    <string name="account_period_head">%1$s ~ %2$s · %3$d거래일</string>
     <string name="account_won_man">%s만원</string>
     <string name="account_won">%s원</string>
     <!-- %1$s 월, %2$s 금액 -->

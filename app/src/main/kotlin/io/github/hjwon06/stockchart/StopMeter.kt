@@ -12,7 +12,7 @@ import io.github.hjwon06.stockchart.core.PriceFormat
 
 /**
  * 손절가 ~ 절반 익절가 사이의 눈금자. 평단은 세로 눈금, 현재가는 점.
- * 현재가가 두 끝 밖이면 눈금자를 그만큼 넓혀 점이 잘리지 않게 한다. 양 끝 가격은 각자 막대 끝 아래 12sp 글자,
+ * 현재가가 두 끝 밖이면 눈금자를 그만큼 넓히고 막대도 현재가까지 늘린다(바깥 구간은 연한 색) — 점은 늘 막대 위. 양 끝 가격은 각자 막대 끝 아래 12sp 글자,
  * 겹치면 두 줄이라 높이는 글자 줄 수에 따라 달라진다(wrap_content).
  */
 class StopMeter @JvmOverloads constructor(
@@ -22,7 +22,11 @@ class StopMeter @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.line) }
-    private val tick = Paint().apply { color = ContextCompat.getColor(context, R.color.text_primary) }
+    private val trackFaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ContextCompat.getColor(context, R.color.text_secondary)
+        alpha = 70
+    }
+    private val tick =Paint().apply { color = ContextCompat.getColor(context, R.color.text_primary) }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, R.color.text_secondary)
@@ -96,6 +100,11 @@ class StopMeter @JvmOverloads constructor(
         fun x(price: Long): Float = xOf(price, w)
 
         val barH = 8f * density
+        // 현재가가 익절가 위 · 손절가 아래면 막대를 현재가까지 늘리고, 바깥 구간은 같은 색을 연하게
+        if (now > take || now < stop) {
+            rect.set(x(minOf(stop, now)), cy - barH / 2, x(maxOf(take, now)), cy + barH / 2)
+            canvas.drawRoundRect(rect, 4f * density, 4f * density, trackFaint)
+        }
         rect.set(x(stop), cy - barH / 2, x(take), cy + barH / 2)
         canvas.drawRoundRect(rect, 4f * density, 4f * density, track)
 

@@ -69,6 +69,38 @@ class AccountBoardTest {
     }
 
     @Test
+    fun rulePeriodsMatchLedger() {
+        val periods = listOf(board.startPeriod) + board.ticks.map { it.period }
+        assertEquals(
+            listOf(
+                RulePeriod("2026-10-01", "2026-10-02", 2, 0.51, 2.40),
+                RulePeriod("2026-10-06", "2026-10-07", 2, -0.43, -2.50),
+                RulePeriod("2026-10-08", "2026-10-28", 14, -12.36, -9.43),
+                RulePeriod("2026-10-29", "2026-11-26", 21, -16.27, -17.97),
+                RulePeriod("2026-11-27", "2026-12-03", 5, 5.52, 13.29),
+            ),
+            periods,
+        )
+        assertEquals(44, periods.sumOf { it!!.days })
+    }
+
+    @Test
+    fun periodsWithoutPointsAreNullAndMarketGapIsNull() {
+        val b = Books("2026-10-12", "s", 1, 100, books.strategies, listOf(
+            EquityPoint("2026-10-01", mapOf("ai" to 1, "kodex200" to 2)),
+            EquityPoint("2026-10-05", mapOf("ai" to 3)),
+            EquityPoint("2026-10-12", mapOf("ai" to 4, "kodex200" to 5)),
+        ))
+        fun change(date: String) = RuleChange(date, "am", "change", "t", listOf("d"), "r")
+        val log = rules.copy(items = listOf(rules.items[0], change("2026-10-05"), change("2026-10-05")))
+        val t = AccountBoard.build(b, trades, holdings, log)
+        assertEquals(1, t.startPeriod!!.days)
+        assertEquals(null, t.ticks[0].period) // 같은 점에 눈금 둘 → 앞 눈금 기간은 비어 있다
+        assertEquals(2, t.ticks[1].period!!.days)
+        assertEquals(true, t.ticks[1].period!!.marketPct != null) // 10-05 점은 시장 없음, 10-12 점이 끝
+    }
+
+    @Test
     fun dateMissingFromGraphAttachesToNextPoint() {
         val b = Books("2026-10-12", "s", 1, 100, books.strategies, listOf(
             EquityPoint("2026-10-01", mapOf("ai" to 1, "kodex200" to 2)),

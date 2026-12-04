@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.StockChart" parent="Theme.AppCompat.Light.NoActionBar">
+    <!-- 33 미만은 이 줄기 그대로. 33+ 는 values-v33 의 Theme.StockChart 가 이것을 이어받아 글자 모양만 더한다. -->
+    <style name="Base.Theme.StockChart" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:windowBackground">@color/surface</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
@@ -9,4 +10,5 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
+    <style name="Theme.StockChart" parent="Base.Theme.StockChart" />
 </resources>
