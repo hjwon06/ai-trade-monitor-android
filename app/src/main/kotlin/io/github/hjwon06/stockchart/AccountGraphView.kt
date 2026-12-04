@@ -58,14 +58,22 @@ class AccountGraphView @JvmOverloads constructor(
     private val buttonBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = white; style = Paint.Style.FILL }
     private val axisText = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gray; textSize = sp(12f) }
     private val aiTailText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ink; textSize = sp(12f); isFakeBoldText = true
+        color = ink; textSize = sp(14f); isFakeBoldText = true
     }
     private val marketTailText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = gray; textSize = sp(12f); isFakeBoldText = true
+        color = gray; textSize = sp(14f); isFakeBoldText = true
     }
     private val buttonText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ink; textSize = sp(12f); textAlign = Paint.Align.CENTER
+        color = ink; textSize = sp(14f); textAlign = Paint.Align.CENTER
     }
+    private val buttonTextOn = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = white; textSize = sp(14f); textAlign = Paint.Align.CENTER
+    }
+    private val startText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = gray; textSize = sp(12f); textAlign = Paint.Align.LEFT
+    }
+    private val connectPaint = Paint().apply { color = gray; strokeWidth = dp(1f) }
+    private val connectOnPaint = Paint().apply { color = ink; strokeWidth = dp(1f) }
 
     private val rect = RectF()
     private val aiPath = Path()
@@ -92,6 +100,8 @@ class AccountGraphView @JvmOverloads constructor(
     private var tickLabel = emptyArray<String>()
     private var startX = 0f
     private var startY = 0f
+    private var startLabelY = 0f
+    private var buttonW = FloatArray(0) // 단추 보이는 폭(글자 + 좌우 8dp)
     private var dateFirst = ""
     private var dateLast = ""
     private var aiTailX = 0f
@@ -132,7 +142,7 @@ class AccountGraphView @JvmOverloads constructor(
         val n = points.size
         if (w <= 0f || h <= 0f || n == 0) {
             aiPath.rewind(); marketPath.rewind()
-            gridY = FloatArray(0); gridLabel = emptyArray(); tickX = FloatArray(0); buttonX = FloatArray(0)
+            gridY = FloatArray(0); gridLabel = emptyArray(); tickX = FloatArray(0); buttonX = FloatArray(0); buttonW = FloatArray(0)
             return
         }
 
@@ -148,6 +158,7 @@ class AccountGraphView @JvmOverloads constructor(
                 if (m > hi) hi = m
             }
         }
+        if (hi == lo) { lo -= FLAT_RANGE_WON; hi += FLAT_RANGE_WON } // 값 범위 0 → 나눗셈 0 방지
         val pad = ((hi - lo) * 0.05).toLong().coerceAtLeast(1L)
         lo -= pad
         hi += pad
@@ -198,12 +209,17 @@ class AccountGraphView @JvmOverloads constructor(
         }
         startX = xAt(0)
         startY = yAt(points[0].aiWon)
+        // '시작' 글자: 선이 올라가면 점 아래, 아니면 점 위(선 · 날짜 글자와 안 겹치게 그래프 안으로 가둔다)
+        val nextY = if (n > 1) yAt(points[1].aiWon) else startY
+        val labelH = startText.textSize
+        startLabelY = if (nextY < startY) startY + dp(7f) + labelH else startY - dp(7f)
+        startLabelY = startLabelY.coerceIn(plotTop + labelH, plotBottom - dp(2f))
 
         // 꼬리표: 선 끝 오른쪽, 두 줄이 가까우면 위아래로 비킨다
         val aiEndY = yAt(points.last().aiWon)
         aiTailX = xAt(n - 1) + dp(6f)
         marketTailX = lastMarketX + dp(6f)
-        val textH = axisText.textSize
+        val textH = aiTailText.textSize
         val minGap = textH + dp(2f)
         var aY = aiEndY
         var mY = lastMarketY
@@ -234,15 +250,16 @@ class AccountGraphView @JvmOverloads constructor(
         val k = ticks.size
         tickX = FloatArray(k) { xAt(ticks[it].pointIndex.coerceIn(0, n - 1)) }
         buttonX = FloatArray(k)
-        val half = dp(BUTTON_DP) / 2f
-        val gap = dp(BUTTON_DP)
+        buttonW = FloatArray(k) { maxOf(dp(BUTTON_VISUAL_W_DP), buttonText.measureText(tickLabel[it]) + dp(16f)) }
+        // 가운데끼리 간격: 누르는 칸 48dp 이상, 보이는 단추가 안 겹칠 만큼(+2dp)
+        fun gapBetween(a: Int, b: Int) = maxOf(dp(BUTTON_DP), (buttonW[a] + buttonW[b]) / 2f + dp(2f))
         for (i in 0 until k) {
-            val want = maxOf(tickX[i], half)
-            buttonX[i] = if (i == 0) want else maxOf(want, buttonX[i - 1] + gap)
+            val want = maxOf(tickX[i], buttonW[i] / 2f)
+            buttonX[i] = if (i == 0) want else maxOf(want, buttonX[i - 1] + gapBetween(i - 1, i))
         }
         if (k > 0) {
-            buttonX[k - 1] = minOf(buttonX[k - 1], w - half)
-            for (i in k - 2 downTo 0) buttonX[i] = minOf(buttonX[i], buttonX[i + 1] - gap)
+            buttonX[k - 1] = minOf(buttonX[k - 1], w - buttonW[k - 1] / 2f)
+            for (i in k - 2 downTo 0) buttonX[i] = minOf(buttonX[i], buttonX[i + 1] - gapBetween(i, i + 1))
         }
     }
 
@@ -280,6 +297,7 @@ class AccountGraphView @JvmOverloads constructor(
         // 시작점: 속이 빈 점(열리면 채움)
         canvas.drawCircle(startX, startY, dp(5f), dotFill)
         if (selected != START) canvas.drawCircle(startX, startY, dp(2.5f), dotHole)
+        canvas.drawText(START_LABEL, startX - dp(4f), startLabelY, startText)
 
         // 꼬리표
         canvas.drawText(aiTail, aiTailX, aiTailY, aiTailText)
@@ -295,15 +313,18 @@ class AccountGraphView @JvmOverloads constructor(
 
         // 규칙 눈금 단추
         val bh = dp(BUTTON_VISUAL_H_DP)
-        val bw = dp(BUTTON_VISUAL_W_DP)
         val cy = railTop + dp(BUTTON_DP) / 2f
         for (i in buttonX.indices) {
             val on = selected == i
+            val bw = buttonW[i]
+            // 48dp 간격 때문에 안내선에서 비키면 단추 위 가운데와 안내선 아래 끝을 잇는다
+            if (Math.abs(buttonX[i] - tickX[i]) > dp(1f)) {
+                canvas.drawLine(tickX[i], plotBottom, buttonX[i], cy - bh / 2f, if (on) connectOnPaint else connectPaint)
+            }
             rect.set(buttonX[i] - bw / 2f, cy - bh / 2f, buttonX[i] + bw / 2f, cy + bh / 2f)
             canvas.drawRoundRect(rect, dp(8f), dp(8f), if (on) buttonFill else buttonBg)
             if (!on) canvas.drawRoundRect(rect, dp(8f), dp(8f), buttonLine)
-            buttonText.color = if (on) white else ink
-            canvas.drawText(tickLabel[i], buttonX[i], cy + buttonText.textSize * 0.35f, buttonText)
+            canvas.drawText(tickLabel[i], buttonX[i], cy + buttonText.textSize * 0.35f, if (on) buttonTextOn else buttonText)
         }
     }
 
@@ -332,7 +353,7 @@ class AccountGraphView @JvmOverloads constructor(
             var bestD = Float.MAX_VALUE
             for (i in buttonX.indices) {
                 val d = Math.abs(x - buttonX[i])
-                if (d <= half && d < bestD) { best = i; bestD = d }
+                if (d <= maxOf(half, buttonW[i] / 2f) && d < bestD) { best = i; bestD = d }
             }
             if (best != NONE) return best
         }
@@ -343,6 +364,9 @@ class AccountGraphView @JvmOverloads constructor(
     companion object {
         const val NONE = -2
         const val START = -1
+
+        private const val START_LABEL = "시작"
+        private const val FLAT_RANGE_WON = 10_000L
 
         private const val BUTTON_DP = 48f
         private const val BUTTON_VISUAL_W_DP = 44f
