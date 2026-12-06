@@ -10,6 +10,7 @@ import io.github.hjwon06.stockchart.R
 import io.github.hjwon06.stockchart.SourceLabels
 import io.github.hjwon06.stockchart.core.PriceFormat
 import io.github.hjwon06.stockchart.core.ledger.Side
+import io.github.hjwon06.stockchart.core.ledger.TradeMarker
 import io.github.hjwon06.stockchart.core.ledger.WhyCard
 import io.github.hjwon06.stockchart.core.ledger.WhyRow
 import java.util.Locale
@@ -17,9 +18,9 @@ import java.util.Locale
 /**
  * 차트 아래 '왜 샀나' 판(대화상자 아님). 카드([WhyCard])를 글자로 풀어 보인다.
  * 숫자는 카드에 든 그대로 — 여기서 다시 계산하지 않는다. 길면 판 안에서만 스크롤한다.
- * 본문 14sp, 보조 12sp, 닫기 48dp.
+ * 본문 14sp, 보조 12sp, 이전 · 다음 · 닫기 48dp.
  */
-class WhyPanel(root: View, onClose: () -> Unit) {
+class WhyPanel(root: View, onClose: () -> Unit, private val onStep: (TradeMarker) -> Unit) {
 
     private val panel: View = root.findViewById(R.id.why_panel)
     private val scroll: ScrollView = root.findViewById(R.id.why_scroll)
@@ -29,13 +30,25 @@ class WhyPanel(root: View, onClose: () -> Unit) {
     private val context = root.context
     private val density = context.resources.displayMetrics.density
 
+    private val prevButton: View = root.findViewById(R.id.why_prev)
+    private val nextButton: View = root.findViewById(R.id.why_next)
+    private var prevTarget: TradeMarker? = null
+    private var nextTarget: TradeMarker? = null
+
     init {
         root.findViewById<View>(R.id.why_close).setOnClickListener { onClose() }
+        prevButton.setOnClickListener { prevTarget?.let(onStep) }
+        nextButton.setOnClickListener { nextTarget?.let(onStep) }
     }
 
     val isShowing: Boolean get() = panel.visibility == View.VISIBLE
 
-    fun show(card: WhyCard) {
+    /** [prev] · [next] 가 null 이면 처음 · 끝이라 그 단추를 흐리게 하고 누를 수 없게 한다. */
+    fun show(card: WhyCard, prev: TradeMarker?, next: TradeMarker?) {
+        prevTarget = prev
+        nextTarget = next
+        enable(prevButton, prev != null)
+        enable(nextButton, next != null)
         val sideText = context.getString(if (card.side == Side.BUY) R.string.why_side_buy else R.string.why_side_sell)
         title.text = context.getString(R.string.why_title, card.date, sideText)
         summary.text = context.getString(R.string.why_summary, card.qty, PriceFormat.won(Math.round(card.avgPrice)))
@@ -48,6 +61,11 @@ class WhyPanel(root: View, onClose: () -> Unit) {
 
     fun hide() {
         panel.visibility = View.GONE
+    }
+
+    private fun enable(button: View, on: Boolean) {
+        button.isEnabled = on
+        button.alpha = if (on) 1f else DISABLED_ALPHA
     }
 
     private fun addRow(row: WhyRow, side: Side, divider: Boolean) {
@@ -123,5 +141,6 @@ class WhyPanel(root: View, onClose: () -> Unit) {
         const val BODY_SP = 14f
         const val SUB_SP = 12f
         const val MAX_SHARE = 0.4f
+        const val DISABLED_ALPHA = 0.3f
     }
 }
