@@ -21,6 +21,7 @@ object SampleCandles {
      * [fills] 는 (yyyy-MM-dd, 가격). 같은 (code, 입력) 은 항상 같은 결과.
      * - 매매가 있는 날: 모든 체결가가 저가 ~ 고가 안, 종가는 그날 마지막 체결가.
      * - 매매일 사이 종가: 앞뒤 매매가를 잇는 브라운 다리. 마지막 매매 뒤는 [endPrice] 가 있으면 마지막 종가가 그 값.
+     * - 만든 종가 · 고가 · 저가는 한국거래소 호가 단위([KrxTick])에 맞춘다. 앵커(체결가 · endPrice)는 입력 그대로.
      * - 주말 날짜(매매 · endDate)는 직전 평일로 당긴다. endDate 가 마지막 매매보다 앞이면 마지막 매매일까지.
      * - 매매가 없으면 빈 목록.
      */
@@ -52,7 +53,7 @@ object SampleCandles {
         val firstFillPrice = fillsByDay.getValue(anchors.firstKey()).first()
         // 첫 봉 앵커: 첫 체결가 근처에서 출발
         if (!anchors.containsKey(0)) {
-            anchors[0] = maxOf(1L, Math.round(firstFillPrice * Math.exp(rnd.nextGaussian() * 0.05)))
+            anchors[0] = KrxTick.nearest(firstFillPrice * Math.exp(rnd.nextGaussian() * 0.05))
         }
         val lastIdx = days.size - 1
         if (endPrice != null && endPrice > 0) anchors[lastIdx] = endPrice
@@ -71,12 +72,12 @@ object SampleCandles {
             for (s in 1..n) walk[s] = walk[s - 1] + rnd.nextGaussian() * DAILY_SIGMA
             for (s in 1 until n) {
                 val t = s.toDouble() / n
-                closes[i0 + s] = maxOf(1L, Math.round(Math.exp(a + (b - a) * t + (walk[s] - t * walk[n]))))
+                closes[i0 + s] = KrxTick.nearest(Math.exp(a + (b - a) * t + (walk[s] - t * walk[n])))
             }
             closes[i1] = anchors.getValue(i1)
         }
         for (i in keys.last() + 1..lastIdx) {
-            closes[i] = maxOf(1L, Math.round(closes[i - 1] * Math.exp(rnd.nextGaussian() * DAILY_SIGMA)))
+            closes[i] = KrxTick.nearest(closes[i - 1] * Math.exp(rnd.nextGaussian() * DAILY_SIGMA))
         }
 
         val out = ArrayList<Candle>(days.size)
@@ -89,10 +90,11 @@ object SampleCandles {
                 hi = maxOf(hi, p)
                 lo = minOf(lo, p)
             }
-            val up = Math.round(Math.abs(rnd.nextGaussian()) * close * WICK_SIGMA)
-            val down = Math.round(Math.abs(rnd.nextGaussian()) * close * WICK_SIGMA)
+            val up = Math.abs(rnd.nextGaussian()) * close * WICK_SIGMA
+            val down = Math.abs(rnd.nextGaussian()) * close * WICK_SIGMA
             val volume = 1_000L + rnd.nextInt(100_000)
-            out.add(Candle(days[i].format(COMPACT), open, hi + up, maxOf(1L, lo - down), close, volume))
+            // 꼬리는 호가 단위 위로/아래로 맞춘다 — 올림/내림이라 체결가가 저가~고가 안에 드는 것은 그대로
+            out.add(Candle(days[i].format(COMPACT), open, KrxTick.ceil(hi + up), maxOf(1L, KrxTick.floor(lo - down)), close, volume))
         }
         return out
     }
