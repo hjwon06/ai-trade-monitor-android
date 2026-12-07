@@ -25,6 +25,8 @@ import io.github.hjwon06.stockchart.core.MarkerHit
 import io.github.hjwon06.stockchart.core.ledger.DecisionLookup
 import io.github.hjwon06.stockchart.core.ledger.Episode
 import io.github.hjwon06.stockchart.core.ledger.Episodes
+import io.github.hjwon06.stockchart.core.ledger.Holding
+import io.github.hjwon06.stockchart.core.ledger.TradeNav
 import io.github.hjwon06.stockchart.core.ledger.Side
 import io.github.hjwon06.stockchart.core.ledger.TradeMarker
 import io.github.hjwon06.stockchart.core.ledger.TradeMarkers
@@ -49,6 +51,10 @@ class ChartActivity : AppCompatActivity() {
     // AI 장부 표식 · 왜 샀나 판. 장부에 없는 종목이면 layer 의 markers 가 비어 지금처럼 보인다.
     private lateinit var markerLayer: MarkerLayer
     private lateinit var whyPanel: WhyPanel
+    private lateinit var chips: TradeChips
+    private var holding: Holding? = null
+    // 지금 보는 봉 수. ChartView 가 밖으로 내주지 않아 처음 값과 마지막 표식 누르기 때 값을 따라간다.
+    private var shownCount = INITIAL_SHOWN
     private var ledger: LedgerData? = null
     private var lookup: DecisionLookup? = null
     private var episodes: List<Episode> = emptyList()
@@ -82,9 +88,11 @@ class ChartActivity : AppCompatActivity() {
             }
         }
         markerLayer = MarkerLayer(resources.displayMetrics.density)
-        whyPanel = WhyPanel(findViewById(android.R.id.content)) { closeWhy() }
+        whyPanel = WhyPanel(findViewById(android.R.id.content), { closeWhy() }, { centerAndSelect(it) })
+        chips = TradeChips(findViewById(android.R.id.content)) { centerAndSelect(it) }
         chartView.markerLayer = markerLayer
         chartView.onTap = { x, first, count, barW ->
+            shownCount = count
             if (markerLayer.visible) {
                 MarkerHit.nearest(markerLayer.markers, first, count, barW, x, MARKER_RADIUS_DP * resources.displayMetrics.density, shiftPx = markerLayer.shiftPx)
                     ?.let { selectMarker(it) }
@@ -157,7 +165,8 @@ class ChartActivity : AppCompatActivity() {
         val candles = summary?.series?.candles?.get(Period.D) ?: return
         val data = LedgerRepository(this).load().getOrNull() ?: return
         // 보유선: holdings 에 이 종목이 있으면 평단 · 손절 · (익절 전이면) 절반 익절. 거래가 없어도 그린다.
-        chartView.setHolding(data.holdings.items.firstOrNull { it.code == code && it.qty > 0L })
+        holding = data.holdings.items.firstOrNull { it.code == code && it.qty > 0L }
+        chartView.setHolding(holding)
         val built = withContext(Dispatchers.Default) {
             val set = TradeMarkers.build(code, data.trades.entries, setOf(AI_BOOK), candles.map { it.date })
             Triple(set.markers, DecisionLookup(data.decisions.items), Episodes.build(data.trades.entries))
@@ -168,26 +177,36 @@ class ChartActivity : AppCompatActivity() {
         episodes = built.third
         allMarkers = built.first
         markerLayer.markers = built.first
+        chips.bind(built.first)
         chartView.invalidate()
         val date = intent.getStringExtra(EXTRA_DATE)?.takeIf { DATE_FORMAT.matches(it) } ?: return
         val onDay = built.first.filter { it.date == date }
         val pick = onDay.firstOrNull { it.side == Side.BUY } ?: onDay.firstOrNull() ?: return
         // 처음 화면(마지막 60봉) 밖의 날이면 그 봉이 가운데 오게 옮긴다
-        chartView.setViewport((pick.candleIndex - INITIAL_SHOWN / 2).coerceAtLeast(0f).toFloat(), INITIAL_SHOWN)
-        selectMarker(pick)
+        centerAndSelect(pick)
     }
 
+    /** 칩 · 이전 · 다음: 그 봉을 가운데로(보는 봉 수 그대로) 옮기고 고른다. */
+    private fun centerAndSelect(m: TradeMarker) {
+        chartView.setViewport((m.candleIndex - shownCount / 2).coerceAtLeast(0f), shownCount)
+        selectMarker(m)
+    }
+
+    /** 표식 누르기는 이쪽 — 봉은 옮기지 않는다. 칩 강조와 판 이전 · 다음도 여기서 같이 맞춘다. */
     private fun selectMarker(m: TradeMarker) {
         val data = ledger ?: return
         val look = lookup ?: return
+        val nav = TradeNav.of(allMarkers, m)
         markerLayer.selected = m
-        whyPanel.show(WhyCards.build(m, data.trades.entries, look, episodes))
+        whyPanel.show(WhyCards.build(m, data.trades.entries, look, episodes), nav.prev, nav.next)
+        chips.select(m)
         chartView.invalidate()
     }
 
     private fun closeWhy() {
         markerLayer.selected = null
         whyPanel.hide()
+        chips.select(null)
         chartView.invalidate()
     }
 
@@ -198,7 +217,8 @@ class ChartActivity : AppCompatActivity() {
         stopReplay()
         // 판은 닫고 시작한다. 표식은 켜 둔 채 재생 커서까지의 것만 올린다(showFrame)
         closeWhy()
-        val tape = ReplayTape(daily, (daily.size - ReplayClock.BARS).coerceAtLeast(0))
+        chips.setSuppressed(true)
+        val tape =ReplayTape(daily, (daily.size - ReplayClock.BARS).coerceAtLeast(0))
         replayNotice.visibility = View.VISIBLE
         // 마지막 프레임은 원래 봉과 같아서, 끝나면 안내만 숨기면 실제 일봉 화면이 된다
         clock = ReplayClock(tape.size, onFrame = { showFrame(daily, tape[it]) }, onFinished = { stopReplay() })
@@ -213,6 +233,7 @@ class ChartActivity : AppCompatActivity() {
         summary?.let { if (!perfRunning) bindHeader(it) }
         chartView.invalidate()
         replayNotice.visibility = View.GONE
+        chips.setSuppressed(perfRunning)
     }
 
     /** [frame] 의 봉까지만 차트에 넣는다. 뒤의 봉은 아직 없다. 표식도 이 봉까지 · 머리 종가 · 전일비도 이 봉 값. */
@@ -232,6 +253,7 @@ class ChartActivity : AppCompatActivity() {
         perfRunning = true
         // 가짜 봉에는 이 종목의 표식 · 보유선이 맞지 않는다. 머리도 종목 대신 시험 이름으로.
         closeWhy()
+        chips.setSuppressed(true)
         markerLayer.markers = emptyList()
         chartView.setHolding(null)
         perfInfo.visibility = View.GONE
@@ -289,6 +311,22 @@ class ChartActivity : AppCompatActivity() {
         Log.i(PERF_TAG, "candles=$candleCount frames=${sorted.size} $line")
         perfInfo.text = line
         perfInfo.visibility = View.VISIBLE
+        // 종목 데이터가 있는 실행만 원래 차트로 돌아온다. 성능 시험 전용 실행 · 시세 파일 없는 종목은 가짜 차트에 남는다.
+        if (summary != null) lifecycleScope.launch { restoreStock() }
+    }
+
+    /** 성능 시험 뒤: 이 종목 일봉 · 이동평균 · 표식 · 보유선 · 머리 글자를 되돌린다. 결과 줄(perfInfo)은 그대로 둔다. */
+    private suspend fun restoreStock() {
+        val s = summary ?: return
+        show()
+        // 되돌리는 사이에 시험이 다시 시작됐으면 손대지 않는다
+        if (perfRunning) return
+        shownCount = INITIAL_SHOWN
+        bindHeader(s)
+        markerLayer.markers = allMarkers
+        chartView.setHolding(holding)
+        chips.setSuppressed(false)
+        chartView.invalidate()
     }
 
     private fun ms(value: Double): String = String.format(Locale.US, "%.1f", value)
