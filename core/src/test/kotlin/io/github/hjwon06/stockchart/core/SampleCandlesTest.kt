@@ -99,6 +99,31 @@ class SampleCandlesTest {
     }
 
     @Test
+    fun stockFillsGiveOnlyValidTickPrices() {
+        for (code in listOf("005930", "000660", "035420")) {
+            for ((i, c) in build(code).withIndex()) {
+                for (v in listOf(c.open, c.high, c.low, c.close)) {
+                    assertTrue(v >= 1 && v % KrxTick.tick(v) == 0L, "[$code $i] 호가 단위에 안 맞는 값 $v: $c")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun etfTickFillStaysInsideAndRestIsValid() {
+        val etf = 52_345L
+        val candles = build(f = listOf("2026-06-17" to etf), end = "2026-06-30", price = null)
+        val day = candles.first { it.date == "20260617" }
+        assertTrue(day.low <= etf && etf <= day.high, "$etf 가 ${day.low}~${day.high} 밖")
+        for ((i, c) in candles.withIndex()) {
+            // 앵커(52,345)와 그 값을 그대로 이어받는 다음 날 시가만 예외, 나머지 만든 값은 있을 수 있는 값
+            for (v in listOf(c.open, c.high, c.low, c.close)) {
+                assertTrue(v == etf || (v >= 1 && v % KrxTick.tick(v) == 0L), "[$i] 호가 단위에 안 맞는 값 $v: $c")
+            }
+        }
+    }
+
+    @Test
     fun noFillsGivesEmpty() {
         assertTrue(SampleCandles.build("005930", emptyList(), "2026-12-04", 1_000L).isEmpty())
     }
