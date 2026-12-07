@@ -53,8 +53,6 @@ class ChartActivity : AppCompatActivity() {
     private lateinit var whyPanel: WhyPanel
     private lateinit var chips: TradeChips
     private var holding: Holding? = null
-    // 지금 보는 봉 수. ChartView 가 밖으로 내주지 않아 처음 값과 마지막 표식 누르기 때 값을 따라간다.
-    private var shownCount = INITIAL_SHOWN
     private var ledger: LedgerData? = null
     private var lookup: DecisionLookup? = null
     private var episodes: List<Episode> = emptyList()
@@ -92,7 +90,6 @@ class ChartActivity : AppCompatActivity() {
         chips = TradeChips(findViewById(android.R.id.content)) { centerAndSelect(it) }
         chartView.markerLayer = markerLayer
         chartView.onTap = { x, first, count, barW ->
-            shownCount = count
             if (markerLayer.visible) {
                 MarkerHit.nearest(markerLayer.markers, first, count, barW, x, MARKER_RADIUS_DP * resources.displayMetrics.density, shiftPx = markerLayer.shiftPx)
                     ?.let { selectMarker(it) }
@@ -188,7 +185,8 @@ class ChartActivity : AppCompatActivity() {
 
     /** 칩 · 이전 · 다음: 그 봉을 가운데로(보는 봉 수 그대로) 옮기고 고른다. */
     private fun centerAndSelect(m: TradeMarker) {
-        chartView.setViewport((m.candleIndex - shownCount / 2).coerceAtLeast(0f), shownCount)
+        val count = chartView.viewCount
+        chartView.setViewport((m.candleIndex - count / 2).coerceAtLeast(0f), count)
         selectMarker(m)
     }
 
@@ -196,7 +194,7 @@ class ChartActivity : AppCompatActivity() {
     private fun selectMarker(m: TradeMarker) {
         val data = ledger ?: return
         val look = lookup ?: return
-        val nav = TradeNav.of(allMarkers, m)
+        val nav = TradeNav.of(markerLayer.markers, m)
         markerLayer.selected = m
         whyPanel.show(WhyCards.build(m, data.trades.entries, look, episodes), nav.prev, nav.next)
         chips.select(m)
@@ -218,7 +216,7 @@ class ChartActivity : AppCompatActivity() {
         // 판은 닫고 시작한다. 표식은 켜 둔 채 재생 커서까지의 것만 올린다(showFrame)
         closeWhy()
         chips.setSuppressed(true)
-        val tape =ReplayTape(daily, (daily.size - ReplayClock.BARS).coerceAtLeast(0))
+        val tape = ReplayTape(daily, (daily.size - ReplayClock.BARS).coerceAtLeast(0))
         replayNotice.visibility = View.VISIBLE
         // 마지막 프레임은 원래 봉과 같아서, 끝나면 안내만 숨기면 실제 일봉 화면이 된다
         clock = ReplayClock(tape.size, onFrame = { showFrame(daily, tape[it]) }, onFinished = { stopReplay() })
@@ -318,10 +316,14 @@ class ChartActivity : AppCompatActivity() {
     /** 성능 시험 뒤: 이 종목 일봉 · 이동평균 · 표식 · 보유선 · 머리 글자를 되돌린다. 결과 줄(perfInfo)은 그대로 둔다. */
     private suspend fun restoreStock() {
         val s = summary ?: return
-        show()
-        // 되돌리는 사이에 시험이 다시 시작됐으면 손대지 않는다
+        val candles = s.series.candles[Period.D] ?: return
+        val (ma5, ma20) = withContext(Dispatchers.Default) {
+            val closes = LongArray(candles.size) { candles[it].close }
+            MovingAverage.sma(closes, 5) to MovingAverage.sma(closes, 20)
+        }
+        // 이동평균을 계산하는 사이에 시험이 다시 시작됐으면 시험 차트를 덮지 않는다
         if (perfRunning) return
-        shownCount = INITIAL_SHOWN
+        chartView.setData(candles, ma5, ma20)
         bindHeader(s)
         markerLayer.markers = allMarkers
         chartView.setHolding(holding)
@@ -378,7 +380,6 @@ class ChartActivity : AppCompatActivity() {
 
         private const val AI_BOOK = "ai"
         private const val MARKER_RADIUS_DP = 24f
-        private const val INITIAL_SHOWN = 60f
         private val DATE_FORMAT = Regex("\\d{4}-\\d{2}-\\d{2}")
 
         private const val PERF_TAG = "StockChartPerf"

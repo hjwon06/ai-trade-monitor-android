@@ -39,6 +39,9 @@ class ChartView @JvmOverloads constructor(
     private var first = 0f
     private var count = INITIAL_COUNT
 
+    /** 지금 보이는 봉 수(핀치로 바뀐 값 포함). 밖에서는 읽기만 한다. */
+    val viewCount: Float get() = count
+
     private val frame = ChartFrame()
     private val priceBox = MutablePriceRange()
 
