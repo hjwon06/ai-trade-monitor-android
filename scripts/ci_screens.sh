@@ -70,6 +70,18 @@ sleep 1.6; shot 06-crosshair; wait
 # 오른쪽으로 끌어 지난 봉을 본다 (처음 화면은 마지막 봉이 오른쪽 끝)
 adb shell input swipe $((W/4)) $((H/2)) $((W*3/4)) $((H/2)) 300
 sleep 2; shot 07-scrolled
+# 매매 칩 줄(제이 12-07 08:09 결정): 칩 → 판 → 다음 → 닫기 → 칩으로 다시 → 판. 삼성전자 첫 표식 10-12 매수 · 다음 10-13 매도
+adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930; sleep 5
+shot 05c-chips
+tapnode "10-12 매수"; sleep 2.5; shot 05d-chip-open
+tapnode id/why_next; sleep 2.5; shot 05e-next
+tapnode id/why_close; sleep 1.5; shot 05f-closed
+tapnode "10-13 매도"; sleep 2.5; shot 05g-chip-reopen
+# 성능 시험 뒤 원래 차트로: 종목 차트에서 단추로 시험 → 결과 줄 + 이 종목 일봉 · 표식 · 칩 줄
+adb logcat -c
+tapnode id/perfButton
+for _ in $(seq 1 45); do adb logcat -d -s StockChartPerf:I | grep -q "candles=" && break; sleep 2; done
+sleep 3; shot 09b-perf-restored
 # -S 로 새로 띄운다: 같은 화면이 이미 떠 있으면 extra 가 안 들어간다(run 14 재생 · 성능 사진이 끌기 사진과 같았다)
 adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930 --ez replay true
 sleep 8; shot 08-replay
@@ -85,6 +97,8 @@ tab account;  shot 10-account-360dp
 tab stocks;   shot 11-stocks-360dp
 tab journal;  shot 11b-journal-360dp
 adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930; sleep 5; shot 12-chart-360dp
+# 판 머리(제목 · 이전 · 다음 · 닫기)가 360dp 에서 잘리지 않는지 — 10-16 매수는 앞뒤 매매가 다 있다
+adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930 --es date 2026-10-16; sleep 5; shot 12b-chart-why-360dp
 adb shell wm size reset
 
 # README 시연 녹화(제이 12-04 14:56 결정 — 에뮬레이터로 먼저, 너무 나쁘면 제이가 폴드6로).
@@ -97,6 +111,10 @@ tapnode id/tab_stocks; sleep 3
 adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/3)) 600; sleep 1.5
 adb shell input swipe $((W/2)) $((H/3)) $((W/2)) $((H*3/4)) 600; sleep 1.5
 tapnode 대한전선; sleep 4
+# 칩 줄로 매매 고르기(대한전선 12-03 매수 · 매도)
+tapnode "12-03 매수"; sleep 3
+tapnode id/why_next; sleep 3
+tapnode id/why_close; sleep 1.5
 adb shell input swipe $((W/4)) $((H*2/5)) $((W*3/4)) $((H*2/5)) 700; sleep 2
 adb shell input swipe $((W/2)) $((H*2/5)) $((W/2)) $((H*2/5)) 2500; sleep 1.5
 adb shell input keyevent KEYCODE_BACK; sleep 2.5
