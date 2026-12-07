@@ -53,7 +53,7 @@ class WhyPanel(root: View, onClose: () -> Unit, private val onStep: (TradeMarker
         val rising = !isShowing // 이전 · 다음으로 판 안만 바뀔 때는 움직이지 않는다
         hideToken++ // 내려가던 중이면 그 끝 동작은 버린다
         panel.animate().cancel()
-        panel.translationY = 0f
+        resetSlide()
         prevTarget = prev
         nextTarget = next
         enable(prevButton, prev != null)
@@ -75,24 +75,41 @@ class WhyPanel(root: View, onClose: () -> Unit, private val onStep: (TradeMarker
         panel.animate().cancel()
         if (!animated || !isShowing) {
             panel.visibility = View.GONE
-            panel.translationY = 0f
+            resetSlide()
             onHidden()
             return
         }
-        panel.animate().translationY(panelHeight().toFloat()).setDuration(SLIDE_MS)
-            .withEndAction {
-                if (token != hideToken) return@withEndAction
-                panel.visibility = View.GONE
-                panel.translationY = 0f
-                onHidden()
-            }
-            .start()
+        val out = panel.animate().setDuration(SLIDE_MS)
+        if (besideChart()) out.translationX(panelWidth().toFloat()) else out.translationY(panelHeight().toFloat())
+        out.withEndAction {
+            if (token != hideToken) return@withEndAction
+            panel.visibility = View.GONE
+            resetSlide()
+            onHidden()
+        }.start()
     }
 
     private fun slideIn() {
-        panel.translationY = panelHeight().toFloat()
-        panel.animate().translationY(0f).setDuration(SLIDE_MS).start()
+        val inn = panel.animate().setDuration(SLIDE_MS)
+        if (besideChart()) {
+            panel.translationX = panelWidth().toFloat()
+            inn.translationX(0f)
+        } else {
+            panel.translationY = panelHeight().toFloat()
+            inn.translationY(0f)
+        }
+        inn.start()
     }
+
+    private fun resetSlide() {
+        panel.translationX = 0f
+        panel.translationY = 0f
+    }
+
+    /** 가로 배치(layout-land)는 판이 차트 옆에 서서 높이를 위아래 꽉(match_parent) 채운다. 세로는 wrap_content. */
+    private fun besideChart(): Boolean = panel.layoutParams.height == ViewGroup.LayoutParams.MATCH_PARENT
+
+    private fun panelWidth(): Int = if (panel.width > 0) panel.width else panel.layoutParams.width.coerceAtLeast(0)
 
     private fun panelHeight(): Int {
         val width = context.resources.displayMetrics.widthPixels
@@ -163,8 +180,9 @@ class WhyPanel(root: View, onClose: () -> Unit, private val onStep: (TradeMarker
         content.addView(tv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) })
     }
 
-    /** 내용이 길면 화면 높이의 40% 에서 자르고 판 안에서 스크롤한다. 차트는 그만큼 줄어든다. */
+    /** 내용이 길면 화면 높이의 40% 에서 자르고 판 안에서 스크롤한다. 차트는 그만큼 줄어든다. 차트 옆(가로)이면 자르지 않는다 — 칸이 판 높이를 다 쓴다. */
     private fun capHeight() {
+        if (besideChart()) return
         val metrics = context.resources.displayMetrics
         content.measure(
             View.MeasureSpec.makeMeasureSpec(metrics.widthPixels, View.MeasureSpec.EXACTLY),
