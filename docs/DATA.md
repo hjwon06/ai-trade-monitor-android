@@ -1,6 +1,6 @@
 # 앱에 들어 있는 시세 데이터
 
-공개 레포에는 `app/src/main/assets/ledger/candles/` 폴더가 없다. 거래소 시세 파일은 재배포가 제한되어 있어 넣지 않았다. 개발 레포에서는 서버 스크립트가 장 시작 전에 받아 채운다. 공개판에서 시세 파일이 없는 종목(`StockRepository.has(code)` 가 false)을 누르면 차트 대신 그 사유를 보여 준다. 아래 표와 설명은 개발 레포 기준이다.
+공개 레포에는 `app/src/main/assets/ledger/candles/` 폴더가 없다. 거래소 시세 파일은 재배포가 제한되어 있어 넣지 않았다. 개발 레포에서는 서버 스크립트가 장 시작 전에 받아 채운다. 공개판에서 시세 파일이 없는 종목(`StockRepository.has(code)` 가 false)을 누르면, 장부에 그 종목 매매가 있으면 매매 날짜 · 가격을 지나가도록 만든 가짜 일봉(`SampleCandles`, 화면에 '가짜 일봉' 줄)으로 차트를 그리고, 매매도 없으면 차트 대신 그 사유를 보여 준다. 아래 표와 설명은 개발 레포 기준이다.
 
 `app/src/main/assets/ledger/candles/<종목코드>.json` — 장부(docs/LEDGER.md)가 거래한 종목마다 파일 하나.
 
