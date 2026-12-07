@@ -61,14 +61,14 @@
     <string name="why_rule_sell">규칙이 판 매도 · AI 판단 없음</string>
     <string name="why_no_decision">AI 판단 기록 없음</string>
     <string name="why_outcome_open">이 매매는 보유 중</string>
-    <string name="why_outcome_closed">이 매매는 %1$s원 · %2$s%% · %3$s로 끝남</string>
+    <string name="why_outcome_closed">이 매매는 %1$s원 · %2$s%% · %3$s%4$s 끝남</string>
+    <string name="why_outcome_closed_noreason">이 매매는 %1$s원 · %2$s%%로 끝남</string>
     <string name="why_close">닫기</string>
     <string name="why_close_desc">왜 샀나 판 닫기</string>
     <string name="why_prev">이전</string>
     <string name="why_next">다음</string>
     <string name="why_prev_desc">이전 매매로 넘어가기</string>
     <string name="why_next_desc">다음 매매로 넘어가기</string>
-    <string name="chip_head">AI 매매 %d</string>
-    <string name="chip_label">%1$s %2$s</string>
-    <string name="chip_desc">%1$s %2$s 매매, 왜 샀나 판 열기</string>
+    <string name="handle_label">최근 매매 · %1$s %2$s · %3$d주</string>
+    <string name="handle_desc">최근 매매 판 열기. 위로 밀거나 누르기</string>
 </resources>

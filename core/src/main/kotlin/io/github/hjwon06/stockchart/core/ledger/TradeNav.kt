@@ -15,7 +15,10 @@ data class TradeNavState(
 }
 
 object TradeNav {
-    /** [markers] 는 칩 줄과 같은 순서 그대로. [selected] 는 값 동등(data class)으로 찾는다. */
+    /** 가장 최근 매매 = 표식 순서 마지막. 비면 null. */
+    fun latest(markers: List<TradeMarker>): TradeMarker? = markers.lastOrNull()
+
+    /** [markers] 는 표식 순서 그대로. [selected] 는 값 동등(data class)으로 찾는다. */
     fun of(markers: List<TradeMarker>, selected: TradeMarker?): TradeNavState {
         val i = if (selected == null) -1 else markers.indexOf(selected)
         if (i < 0) return TradeNavState(-1, null, null)

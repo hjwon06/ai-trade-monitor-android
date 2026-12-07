@@ -64,6 +64,16 @@ class TradeNavTest {
     }
 
     @Test
+    fun latestIsLastMarker() {
+        assertEquals(list[2], TradeNav.latest(list))
+    }
+
+    @Test
+    fun latestOfEmptyIsNull() {
+        assertNull(TradeNav.latest(emptyList()))
+    }
+
+    @Test
     fun emptyListIsSafe() {
         assertEquals(-1, TradeNav.of(emptyList(), m(1)).index)
     }
