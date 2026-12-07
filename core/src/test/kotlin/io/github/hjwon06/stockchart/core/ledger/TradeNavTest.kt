@@ -74,6 +74,27 @@ class TradeNavTest {
     }
 
     @Test
+    fun findReturnsMarkerWithSameDateAndSide() {
+        assertEquals(list[1], TradeNav.find(list, "2026-10-02", Side.SELL))
+    }
+
+    @Test
+    fun findReturnsNullWhenAbsent() {
+        assertNull(TradeNav.find(list, "2026-10-09", Side.BUY))
+        assertNull(TradeNav.find(list, "2026-10-02", Side.BUY))
+        assertNull(TradeNav.find(emptyList(), "2026-10-01", Side.BUY))
+    }
+
+    @Test
+    fun findSeparatesBuyAndSellOnSameDay() {
+        val buy = TradeMarker("ai", Side.BUY, "2026-10-05", 1, 10, 100.0, listOf(1L))
+        val sell = TradeMarker("ai", Side.SELL, "2026-10-05", 1, 5, 110.0, listOf(2L))
+        val both = listOf(buy, sell)
+        assertEquals(buy, TradeNav.find(both, "2026-10-05", Side.BUY))
+        assertEquals(sell, TradeNav.find(both, "2026-10-05", Side.SELL))
+    }
+
+    @Test
     fun emptyListIsSafe() {
         assertEquals(-1, TradeNav.of(emptyList(), m(1)).index)
     }
