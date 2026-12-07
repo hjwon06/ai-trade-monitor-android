@@ -84,6 +84,11 @@ adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930; sleep 
 shot 05c-handle
 swipenode id/trade_handle up; sleep 2.5; shot 05d-swipe-open
 tapnode id/why_prev; sleep 2.5; shot 05e-prev
+# 화면 크기가 바뀌어도(폴드6 접기 · 펴기와 같은 일) 고른 매매 판(11-25 매도)과 보던 구간이 그대로인지(제이 12-07 16:28)
+adb shell wm size 945x2100; sleep 5; shot 05e2-resized
+adb shell wm size reset; sleep 5; shot 05e3-resized-back
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 5; shot 05e4-rotated
+adb shell settings put system user_rotation 0; sleep 5; shot 05e5-rotated-back
 swipenode id/why_title down; sleep 2; shot 05f-swipe-closed
 tapnode id/trade_handle; sleep 2.5; shot 05g-tap-open
 # 성능 시험 뒤 원래 차트로: 종목 차트에서 단추로 시험 → 결과 줄 + 이 종목 일봉 · 표식 · 손잡이 줄
@@ -91,6 +96,9 @@ adb logcat -c
 tapnode id/perfButton
 for _ in $(seq 1 45); do adb logcat -d -s StockChartPerf:I | grep -q "candles=" && break; sleep 2; done
 sleep 3; shot 09b-perf-restored
+# 가짜 일봉(공개판처럼 시세 파일이 없을 때 — debug 는 sample extra 로 강제): 가짜 줄 · 표식 · 손잡이 줄 → 밀어 올림
+adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930 --ez sample true; sleep 5; shot 05h-sample
+swipenode id/trade_handle up; sleep 2.5; shot 05i-sample-open
 # -S 로 새로 띄운다: 같은 화면이 이미 떠 있으면 extra 가 안 들어간다(run 14 재생 · 성능 사진이 끌기 사진과 같았다)
 adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930 --ez replay true
 sleep 8; shot 08-replay

@@ -16,14 +16,29 @@ android {
     }
 
     buildTypes {
-        // CI 화면 캡처가 adb 로 두 액티비티를 직접 여는 것은 debug 만. release 는 밖에서 못 연다
+        // CI 화면 캡처가 adb 로 두 액티비티를 직접 여는 것은 debug · perf 만. release 는 밖에서 못 연다
         debug {
             manifestPlaceholders["debugExported"] = "true"
+            buildConfigField("boolean", "PERF_TOOLS", "true")
         }
         release {
             isMinifyEnabled = false
             manifestPlaceholders["debugExported"] = "false"
+            buildConfigField("boolean", "PERF_TOOLS", "false")
         }
+        // 성능 측정용: release 최적화 그대로(debuggable 아님) + debug 서명 + adb 로 화면 열기 + 성능 단추
+        create("perf") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            manifestPlaceholders["debugExported"] = "true"
+            buildConfigField("boolean", "PERF_TOOLS", "true")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {

@@ -33,6 +33,7 @@ import io.github.hjwon06.stockchart.core.ledger.Side
 import io.github.hjwon06.stockchart.core.ledger.TradeMarker
 import io.github.hjwon06.stockchart.core.ledger.TradeMarkers
 import io.github.hjwon06.stockchart.core.ledger.WhyCards
+import io.github.hjwon06.stockchart.BuildConfig
 import io.github.hjwon06.stockchart.LedgerData
 import io.github.hjwon06.stockchart.LedgerRepository
 import io.github.hjwon06.stockchart.R
@@ -66,8 +67,13 @@ class ChartActivity : AppCompatActivity() {
     private var metricsListener: Window.OnFrameMetricsAvailableListener? = null
     private var metricsThread: HandlerThread? = null
 
+    // 화면이 다시 만들어질 때 되살릴 값(데이터 · 표식을 다 읽은 뒤 한 번 쓰고 비운다)
+    private var restore: SavedView? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restore = savedInstanceState?.let(::readSavedView)
+        val recreated = savedInstanceState != null
         setContentView(R.layout.activity_chart)
 
         chartView = findViewById(R.id.chart_view)
@@ -77,9 +83,9 @@ class ChartActivity : AppCompatActivity() {
         replayNotice.visibility = View.GONE
         perfInfo.visibility = View.GONE
         findViewById<View>(R.id.replayButton).setOnClickListener { startReplay() }
-        // 성능 시험 버튼은 debug 빌드에서만 (빌드 파일 대신 앱 플래그로 판별)
+        // 성능 시험 버튼은 debug · perf 빌드에서만 (BuildConfig.PERF_TOOLS)
         findViewById<View>(R.id.perfButton).apply {
-            visibility = if (isDebuggable()) View.VISIBLE else View.GONE
+            visibility = if (BuildConfig.PERF_TOOLS) View.VISIBLE else View.GONE
             setOnClickListener {
                 if (perfRunning) return@setOnClickListener
                 hideMissing()
@@ -103,7 +109,8 @@ class ChartActivity : AppCompatActivity() {
         findViewById<View>(R.id.missing_close).setOnClickListener { finish() }
         lifecycleScope.launch {
             // 성능 시험은 가짜 봉이라 시세 파일이 없어도 한다
-            if (intent.getBooleanExtra(EXTRA_PERF, false)) {
+            // 다시 만들어진 화면은 시험을 또 돌리지 않고 보통 차트로 간다
+            if (BuildConfig.PERF_TOOLS && !recreated && intent.getBooleanExtra(EXTRA_PERF, false)) {
                 runPerf()
                 return@launch
             }
@@ -129,7 +136,33 @@ class ChartActivity : AppCompatActivity() {
             bindHeader(summary!!)
             show()
             loadMarkers(summary!!.series.code)
-            if (intent.getBooleanExtra(EXTRA_REPLAY, false)) startReplay()
+            applyRestore()
+            if (!recreated && intent.getBooleanExtra(EXTRA_REPLAY, false)) startReplay()
+        }
+    }
+
+    /** 보는 구간 · 고른 매매 · 판 열림을 담는다. 재생 · 성능 시험 중이면 담지 않아 보통 차트로 돌아온다. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (perfRunning || clock != null) return
+        val pending = restore // 데이터를 읽기 전에 또 만들어지면 받은 값을 그대로 넘긴다
+        if (pending != null) {
+            writeSavedView(outState, pending)
+            return
+        }
+        if (chartView.candles.isEmpty()) return
+        val sel = markerLayer.selected
+        writeSavedView(outState, SavedView(chartView.viewFirst, chartView.viewCount, sel?.date, sel?.side))
+    }
+
+    /** 저장값이 있으면 구간을 되살리고, 판이 열려 있었으면 같은 매매로 다시 연다(봉은 옮기지 않음). */
+    private fun applyRestore() {
+        val saved = restore ?: return
+        restore = null
+        if (chartView.candles.isEmpty()) return
+        chartView.setViewport(saved.first, saved.count)
+        if (saved.date != null && saved.side != null) {
+            TradeNav.find(allMarkers, saved.date, saved.side)?.let { selectMarker(it) }
         }
     }
 
@@ -202,6 +235,7 @@ class ChartActivity : AppCompatActivity() {
         markerLayer.markers = built.first
         handle.bind(TradeNav.latest(built.first))
         chartView.invalidate()
+        if (restore != null) return // 저장값이 일지에서 온 date 보다 먼저
         val date = intent.getStringExtra(EXTRA_DATE)?.takeIf { DATE_FORMAT.matches(it) } ?: return
         val onDay = built.first.filter { it.date == date }
         val pick = onDay.firstOrNull { it.side == Side.BUY } ?: onDay.firstOrNull() ?: return
@@ -418,6 +452,27 @@ class ChartActivity : AppCompatActivity() {
         private const val PERF_VIEW_COUNT = 60f
         private const val PERF_MAX_SAMPLES = 4_096 // 6초 × 240Hz = 1,440 프레임이 넘는 여유
     }
+}
+
+/** 다시 만들어질 때 넘기는 차트 상태. [date] · [side] 는 판이 열려 있던 매매(없으면 둘 다 null). */
+private class SavedView(val first: Float, val count: Float, val date: String?, val side: Side?)
+
+private const val KEY_FIRST = "chart.first"
+private const val KEY_COUNT = "chart.count"
+private const val KEY_DATE = "chart.date"
+private const val KEY_SIDE = "chart.side"
+
+private fun writeSavedView(out: Bundle, v: SavedView) {
+    out.putFloat(KEY_FIRST, v.first)
+    out.putFloat(KEY_COUNT, v.count)
+    v.date?.let { out.putString(KEY_DATE, it) }
+    v.side?.let { out.putString(KEY_SIDE, it.name) }
+}
+
+private fun readSavedView(b: Bundle): SavedView? {
+    if (!b.containsKey(KEY_FIRST) || !b.containsKey(KEY_COUNT)) return null
+    val side = b.getString(KEY_SIDE)?.let { name -> Side.values().firstOrNull { it.name == name } }
+    return SavedView(b.getFloat(KEY_FIRST), b.getFloat(KEY_COUNT), b.getString(KEY_DATE), side)
 }
 
 /** 프레임 시간(ns) 모음. 쓰는 쪽(메트릭 스레드)과 읽는 쪽(메인)이 달라서 잠근다. */

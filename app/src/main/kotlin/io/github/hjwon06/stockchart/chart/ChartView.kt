@@ -42,6 +42,9 @@ class ChartView @JvmOverloads constructor(
     /** 지금 보이는 봉 수(핀치로 바뀐 값 포함). 밖에서는 읽기만 한다. */
     val viewCount: Float get() = count
 
+    /** 지금 보이는 구간의 첫 봉 위치. 화면이 다시 만들어질 때 저장하려고 읽는다. */
+    val viewFirst: Float get() = first
+
     private val frame = ChartFrame()
     private val priceBox = MutablePriceRange()
 
