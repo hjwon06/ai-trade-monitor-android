@@ -48,6 +48,7 @@
     <string name="info_change">전일비</string>
     <string name="info_volume">거래량</string>
     <string name="no_data">자료 없음</string>
+    <string name="fake_notice">가짜 일봉 · 시세 파일이 없어(재배포 제한) 매매 날짜 · 가격만 진짜</string>
     <string name="chart_missing">이 레포에는 거래소 시세 파일을 넣지 않았습니다(시세 재배포 제한). 화면은 README 캡처로 볼 수 있습니다.</string>
     <string name="why_title">%1$s · %2$s</string>
     <string name="why_side_buy">매수</string>

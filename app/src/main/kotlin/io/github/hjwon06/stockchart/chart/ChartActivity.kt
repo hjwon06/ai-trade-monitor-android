@@ -20,6 +20,8 @@ import io.github.hjwon06.stockchart.core.Period
 import io.github.hjwon06.stockchart.core.PriceFormat
 import io.github.hjwon06.stockchart.core.ReplayFrame
 import io.github.hjwon06.stockchart.core.ReplayTape
+import io.github.hjwon06.stockchart.core.SampleCandles
+import io.github.hjwon06.stockchart.core.StockSeries
 import io.github.hjwon06.stockchart.core.SyntheticCandles
 import io.github.hjwon06.stockchart.core.MarkerHit
 import io.github.hjwon06.stockchart.core.ledger.DecisionLookup
@@ -106,21 +108,45 @@ class ChartActivity : AppCompatActivity() {
                 return@launch
             }
             val repo = StockRepository(this@ChartActivity)
-            if (!repo.has(code)) {
+            val hasFile = repo.has(code)
+            // 시세 파일이 있으면 진짜 일봉. 없을 때(또는 debug 의 sample extra)만 장부 매매로 가짜 일봉을 만든다.
+            val forceSample = isDebuggable() && intent.getBooleanExtra(EXTRA_SAMPLE, false)
+            val sample = if (!hasFile || forceSample) buildSampleSeries(code) else null
+            if (sample != null) {
+                summary = StockSummary(sample)
+                findViewById<View>(R.id.fakeNotice).visibility = View.VISIBLE
+            } else if (!hasFile) {
                 showMissing(code)
                 return@launch
-            }
-            try {
-                summary = StockSummary(repo.load(code))
-            } catch (e: Exception) {
-                finish()
-                return@launch
+            } else {
+                try {
+                    summary = StockSummary(repo.load(code))
+                } catch (e: Exception) {
+                    finish()
+                    return@launch
+                }
             }
             bindHeader(summary!!)
             show()
             loadMarkers(summary!!.series.code)
             if (intent.getBooleanExtra(EXTRA_REPLAY, false)) startReplay()
         }
+    }
+
+    /**
+     * 가짜 일봉: 장부에 이 종목 매매가 있을 때만 만든다(없으면 null). 계산은 Default 디스패처.
+     * 끝 날짜는 trades as_of 의 날짜, 끝 값은 holdings 에 있으면 그 현재가. 머리 이름은 장부 names, 없으면 코드.
+     */
+    private suspend fun buildSampleSeries(code: String): StockSeries? {
+        val data = LedgerRepository(this).load().getOrNull() ?: return null
+        val fills = data.trades.entries.filter { it.code == code }.map { it.date to it.price }
+        if (fills.isEmpty()) return null
+        val endPrice = data.holdings.items.firstOrNull { it.code == code }?.price
+        val endDate = data.trades.asOf.take(DATE_LEN)
+        val candles = withContext(Dispatchers.Default) { SampleCandles.build(code, fills, endDate, endPrice) }
+        if (candles.isEmpty()) return null
+        val name = data.trades.names[code] ?: code
+        return StockSeries(code, name, SAMPLE_SOURCE, mapOf(Period.D to candles, Period.W to emptyList(), Period.M to emptyList()))
     }
 
     /** 시세 파일이 없는 종목: 차트 자리에 이유 한 칸. 머리의 이름은 장부(trades names)에서, 없으면 코드. */
@@ -376,7 +402,10 @@ class ChartActivity : AppCompatActivity() {
         private const val DEFAULT_CODE = "005930"
         const val EXTRA_REPLAY = "replay"
         const val EXTRA_PERF = "perf"
-        const val EXTRA_DATE = "date" // yyyy-MM-dd · 그날 표식을 골라 판을 연다
+        const val EXTRA_SAMPLE = "sample" // debug 빌드만: 시세 파일이 있어도 가짜 일봉으로 연다
+        private const val SAMPLE_SOURCE = "sample"
+        private const val DATE_LEN = 10
+        const val EXTRA_DATE ="date" // yyyy-MM-dd · 그날 표식을 골라 판을 연다
 
         private const val AI_BOOK = "ai"
         private const val MARKER_RADIUS_DP = 24f
