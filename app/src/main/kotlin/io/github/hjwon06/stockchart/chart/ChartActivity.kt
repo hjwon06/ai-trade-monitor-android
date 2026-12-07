@@ -51,7 +51,7 @@ class ChartActivity : AppCompatActivity() {
     // AI 장부 표식 · 왜 샀나 판. 장부에 없는 종목이면 layer 의 markers 가 비어 지금처럼 보인다.
     private lateinit var markerLayer: MarkerLayer
     private lateinit var whyPanel: WhyPanel
-    private lateinit var chips: TradeChips
+    private lateinit var handle: TradeHandle
     private var holding: Holding? = null
     private var ledger: LedgerData? = null
     private var lookup: DecisionLookup? = null
@@ -86,8 +86,8 @@ class ChartActivity : AppCompatActivity() {
             }
         }
         markerLayer = MarkerLayer(resources.displayMetrics.density)
-        whyPanel = WhyPanel(findViewById(android.R.id.content), { closeWhy() }, { centerAndSelect(it) })
-        chips = TradeChips(findViewById(android.R.id.content)) { centerAndSelect(it) }
+        whyPanel = WhyPanel(findViewById(android.R.id.content), { closeWhy() }, { centerAndSelect(it) }, { closeWhy(animated = true) })
+        handle = TradeHandle(findViewById(android.R.id.content)) { centerAndSelect(it) }
         chartView.markerLayer = markerLayer
         chartView.onTap = { x, first, count, barW ->
             if (markerLayer.visible) {
@@ -174,7 +174,7 @@ class ChartActivity : AppCompatActivity() {
         episodes = built.third
         allMarkers = built.first
         markerLayer.markers = built.first
-        chips.bind(built.first)
+        handle.bind(TradeNav.latest(built.first))
         chartView.invalidate()
         val date = intent.getStringExtra(EXTRA_DATE)?.takeIf { DATE_FORMAT.matches(it) } ?: return
         val onDay = built.first.filter { it.date == date }
@@ -183,28 +183,28 @@ class ChartActivity : AppCompatActivity() {
         centerAndSelect(pick)
     }
 
-    /** 칩 · 이전 · 다음: 그 봉을 가운데로(보는 봉 수 그대로) 옮기고 고른다. */
+    /** 손잡이 · 이전 · 다음: 그 봉을 가운데로(보는 봉 수 그대로) 옮기고 고른다. */
     private fun centerAndSelect(m: TradeMarker) {
         val count = chartView.viewCount
         chartView.setViewport((m.candleIndex - count / 2).coerceAtLeast(0f), count)
         selectMarker(m)
     }
 
-    /** 표식 누르기는 이쪽 — 봉은 옮기지 않는다. 칩 강조와 판 이전 · 다음도 여기서 같이 맞춘다. */
+    /** 표식 누르기는 이쪽 — 봉은 옮기지 않는다. 손잡이 숨김과 판 이전 · 다음도 여기서 같이 맞춘다. */
     private fun selectMarker(m: TradeMarker) {
         val data = ledger ?: return
         val look = lookup ?: return
         val nav = TradeNav.of(markerLayer.markers, m)
         markerLayer.selected = m
         whyPanel.show(WhyCards.build(m, data.trades.entries, look, episodes), nav.prev, nav.next)
-        chips.select(m)
+        handle.setPanelOpen(true)
         chartView.invalidate()
     }
 
-    private fun closeWhy() {
+    /** [animated] 면 판이 내려가며 닫히고 손잡이 줄은 다 내려간 뒤 다시 보인다. */
+    private fun closeWhy(animated: Boolean = false) {
         markerLayer.selected = null
-        whyPanel.hide()
-        chips.select(null)
+        whyPanel.hide(animated) { handle.setPanelOpen(false) }
         chartView.invalidate()
     }
 
@@ -215,7 +215,7 @@ class ChartActivity : AppCompatActivity() {
         stopReplay()
         // 판은 닫고 시작한다. 표식은 켜 둔 채 재생 커서까지의 것만 올린다(showFrame)
         closeWhy()
-        chips.setSuppressed(true)
+        handle.setSuppressed(true)
         val tape = ReplayTape(daily, (daily.size - ReplayClock.BARS).coerceAtLeast(0))
         replayNotice.visibility = View.VISIBLE
         // 마지막 프레임은 원래 봉과 같아서, 끝나면 안내만 숨기면 실제 일봉 화면이 된다
@@ -231,7 +231,7 @@ class ChartActivity : AppCompatActivity() {
         summary?.let { if (!perfRunning) bindHeader(it) }
         chartView.invalidate()
         replayNotice.visibility = View.GONE
-        chips.setSuppressed(perfRunning)
+        handle.setSuppressed(perfRunning)
     }
 
     /** [frame] 의 봉까지만 차트에 넣는다. 뒤의 봉은 아직 없다. 표식도 이 봉까지 · 머리 종가 · 전일비도 이 봉 값. */
@@ -251,7 +251,7 @@ class ChartActivity : AppCompatActivity() {
         perfRunning = true
         // 가짜 봉에는 이 종목의 표식 · 보유선이 맞지 않는다. 머리도 종목 대신 시험 이름으로.
         closeWhy()
-        chips.setSuppressed(true)
+        handle.setSuppressed(true)
         markerLayer.markers = emptyList()
         chartView.setHolding(null)
         perfInfo.visibility = View.GONE
@@ -327,7 +327,7 @@ class ChartActivity : AppCompatActivity() {
         bindHeader(s)
         markerLayer.markers = allMarkers
         chartView.setHolding(holding)
-        chips.setSuppressed(false)
+        handle.setSuppressed(false)
         chartView.invalidate()
     }
 

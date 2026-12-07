@@ -8,6 +8,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import io.github.hjwon06.stockchart.R
 import io.github.hjwon06.stockchart.SourceLabels
+import io.github.hjwon06.stockchart.core.KoreanParticle
 import io.github.hjwon06.stockchart.core.PriceFormat
 import io.github.hjwon06.stockchart.core.ledger.Side
 import io.github.hjwon06.stockchart.core.ledger.TradeMarker
@@ -20,7 +21,7 @@ import java.util.Locale
  * 숫자는 카드에 든 그대로 — 여기서 다시 계산하지 않는다. 길면 판 안에서만 스크롤한다.
  * 본문 14sp, 보조 12sp, 이전 · 다음 · 닫기 48dp.
  */
-class WhyPanel(root: View, onClose: () -> Unit, private val onStep: (TradeMarker) -> Unit) {
+class WhyPanel(root: View, onClose: () -> Unit, private val onStep: (TradeMarker) -> Unit, onSwipeDown: () -> Unit) {
 
     private val panel: View = root.findViewById(R.id.why_panel)
     private val scroll: ScrollView = root.findViewById(R.id.why_scroll)
@@ -35,7 +36,11 @@ class WhyPanel(root: View, onClose: () -> Unit, private val onStep: (TradeMarker
     private var prevTarget: TradeMarker? = null
     private var nextTarget: TradeMarker? = null
 
+    private var hideToken = 0
+
     init {
+        // 판 머리를 아래로 24dp 넘게 끌거나 튕기면 닫힌다. 닫기 · 이전 · 다음 단추는 자기 누르기를 그대로 받는다.
+        attachVerticalSwipe(root.findViewById(R.id.why_head), up = false, onSwipe = onSwipeDown)
         root.findViewById<View>(R.id.why_close).setOnClickListener { onClose() }
         prevButton.setOnClickListener { prevTarget?.let(onStep) }
         nextButton.setOnClickListener { nextTarget?.let(onStep) }
@@ -45,6 +50,10 @@ class WhyPanel(root: View, onClose: () -> Unit, private val onStep: (TradeMarker
 
     /** [prev] · [next] 가 null 이면 처음 · 끝이라 그 단추를 흐리게 하고 누를 수 없게 한다. */
     fun show(card: WhyCard, prev: TradeMarker?, next: TradeMarker?) {
+        val rising = !isShowing // 이전 · 다음으로 판 안만 바뀔 때는 움직이지 않는다
+        hideToken++ // 내려가던 중이면 그 끝 동작은 버린다
+        panel.animate().cancel()
+        panel.translationY = 0f
         prevTarget = prev
         nextTarget = next
         enable(prevButton, prev != null)
@@ -57,10 +66,41 @@ class WhyPanel(root: View, onClose: () -> Unit, private val onStep: (TradeMarker
         scroll.scrollTo(0, 0)
         panel.visibility = View.VISIBLE
         capHeight()
+        if (rising) slideIn()
     }
 
-    fun hide() {
-        panel.visibility = View.GONE
+    /** [animated] 면 아래로 내려가며 닫고, 다 내려간 뒤 [onHidden]. 아니면 바로 닫고 바로 [onHidden]. */
+    fun hide(animated: Boolean = false, onHidden: () -> Unit = {}) {
+        val token = ++hideToken
+        panel.animate().cancel()
+        if (!animated || !isShowing) {
+            panel.visibility = View.GONE
+            panel.translationY = 0f
+            onHidden()
+            return
+        }
+        panel.animate().translationY(panelHeight().toFloat()).setDuration(SLIDE_MS)
+            .withEndAction {
+                if (token != hideToken) return@withEndAction
+                panel.visibility = View.GONE
+                panel.translationY = 0f
+                onHidden()
+            }
+            .start()
+    }
+
+    private fun slideIn() {
+        panel.translationY = panelHeight().toFloat()
+        panel.animate().translationY(0f).setDuration(SLIDE_MS).start()
+    }
+
+    private fun panelHeight(): Int {
+        val width = context.resources.displayMetrics.widthPixels
+        panel.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        return panel.measuredHeight
     }
 
     private fun enable(button: View, on: Boolean) {
@@ -101,12 +141,11 @@ class WhyPanel(root: View, onClose: () -> Unit, private val onStep: (TradeMarker
         val pct = e.returnPct
         val closed = e.closed && pnl != null && pct != null
         val outcome = if (closed) {
-            context.getString(
-                R.string.why_outcome_closed,
-                PriceFormat.signedWon(pnl!!),
-                String.format(Locale.US, "%+.2f", pct!!),
-                SourceLabels.of(e.exit),
-            )
+            val reason = SourceLabels.of(e.exit)
+            val won = PriceFormat.signedWon(pnl!!)
+            val rate = String.format(Locale.US, "%+.2f", pct!!)
+            if (reason.isEmpty()) context.getString(R.string.why_outcome_closed_noreason, won, rate)
+            else context.getString(R.string.why_outcome_closed, won, rate, reason, KoreanParticle.ro(reason))
         } else {
             context.getString(R.string.why_outcome_open)
         }
@@ -142,5 +181,6 @@ class WhyPanel(root: View, onClose: () -> Unit, private val onStep: (TradeMarker
         const val SUB_SP = 12f
         const val MAX_SHARE = 0.4f
         const val DISABLED_ALPHA = 0.3f
+        const val SLIDE_MS = 200L
     }
 }

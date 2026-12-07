@@ -122,26 +122,6 @@
         android:textSize="14sp"
         android:visibility="gone" />
 
-    <HorizontalScrollView
-        android:id="@+id/chips_scroll"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="4dp"
-        android:overScrollMode="never"
-        android:scrollbars="none"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:id="@+id/chips_row"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp" />
-    </HorizontalScrollView>
-
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
@@ -202,6 +182,7 @@
             android:background="@color/line" />
 
         <LinearLayout
+            android:id="@+id/why_head"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
@@ -289,5 +270,42 @@
                 android:paddingEnd="16dp"
                 android:paddingBottom="12dp" />
         </ScrollView>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/trade_handle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface"
+        android:contentDescription="@string/handle_desc"
+        android:minHeight="56dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/line" />
+
+        <View
+            android:id="@+id/trade_handle_bar"
+            android:layout_width="28dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp" />
+
+        <TextView
+            android:id="@+id/trade_handle_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:minHeight="40dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 </LinearLayout>

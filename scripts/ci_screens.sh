@@ -43,6 +43,14 @@ for m in re.finditer(r"<node [^>]*>", sys.stdin.read()):
 ' "$1"
 }
 tapnode() { xy=$(node_xy "$1"); if [ -n "$xy" ]; then adb shell input tap $xy; else echo "tapnode: $1 못 찾음"; fi; }
+# 노드 가운데에서 위(up) · 아래(down)로 300px 를 300ms 에 민다 — 손잡이 줄 열기 · 판 머리 닫기(제이 12-07 11:13)
+swipenode() {
+  xy=$(node_xy "$1")
+  if [ -z "$xy" ]; then echo "swipenode: $1 못 찾음"; return; fi
+  x=${xy% *}; y=${xy#* }
+  if [ "$2" = up ]; then y2=$((y - 300)); else y2=$((y + 300)); fi
+  adb shell input swipe "$x" "$y" "$x" "$y2" 300
+}
 
 # 설치 직후 첫 실행은 느려 검은 화면 · 끌기 무시가 나온다(run 14 · 15) — 한 번 띄워 데운다
 tab account
@@ -70,14 +78,15 @@ sleep 1.6; shot 06-crosshair; wait
 # 오른쪽으로 끌어 지난 봉을 본다 (처음 화면은 마지막 봉이 오른쪽 끝)
 adb shell input swipe $((W/4)) $((H/2)) $((W*3/4)) $((H/2)) 300
 sleep 2; shot 07-scrolled
-# 매매 칩 줄(제이 12-07 08:09 결정): 칩 → 판 → 다음 → 닫기 → 칩으로 다시 → 판. 삼성전자 첫 표식 10-12 매수 · 다음 10-13 매도
+# 손잡이 줄(제이 12-07 11:13): 아래 '최근 매매' 줄을 밀어 올리면 가장 최근 매매로 판이 열린다(삼성전자 12-01 매수)
+# → 이전(11-25 매도) → 판 머리를 밀어 내려 닫기 → 손잡이 누르기로 다시 열기
 adb shell am start -S -W -n "$PKG/.chart.ChartActivity" --es code 005930; sleep 5
-shot 05c-chips
-tapnode "10-12 매수"; sleep 2.5; shot 05d-chip-open
-tapnode id/why_next; sleep 2.5; shot 05e-next
-tapnode id/why_close; sleep 1.5; shot 05f-closed
-tapnode "10-13 매도"; sleep 2.5; shot 05g-chip-reopen
-# 성능 시험 뒤 원래 차트로: 종목 차트에서 단추로 시험 → 결과 줄 + 이 종목 일봉 · 표식 · 칩 줄
+shot 05c-handle
+swipenode id/trade_handle up; sleep 2.5; shot 05d-swipe-open
+tapnode id/why_prev; sleep 2.5; shot 05e-prev
+swipenode id/why_title down; sleep 2; shot 05f-swipe-closed
+tapnode id/trade_handle; sleep 2.5; shot 05g-tap-open
+# 성능 시험 뒤 원래 차트로: 종목 차트에서 단추로 시험 → 결과 줄 + 이 종목 일봉 · 표식 · 손잡이 줄
 adb logcat -c
 tapnode id/perfButton
 for _ in $(seq 1 45); do adb logcat -d -s StockChartPerf:I | grep -q "candles=" && break; sleep 2; done
@@ -111,10 +120,10 @@ tapnode id/tab_stocks; sleep 3
 adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/3)) 600; sleep 1.5
 adb shell input swipe $((W/2)) $((H/3)) $((W/2)) $((H*3/4)) 600; sleep 1.5
 tapnode 대한전선; sleep 4
-# 칩 줄로 매매 고르기(대한전선 12-03 매수 · 매도)
-tapnode "12-03 매수"; sleep 3
-tapnode id/why_next; sleep 3
-tapnode id/why_close; sleep 1.5
+# 손잡이 줄을 밀어 올려 가장 최근 매매 → 이전 → 판 머리를 밀어 내려 닫기(대한전선)
+swipenode id/trade_handle up; sleep 3
+tapnode id/why_prev; sleep 3
+swipenode id/why_title down; sleep 2
 adb shell input swipe $((W/4)) $((H*2/5)) $((W*3/4)) $((H*2/5)) 700; sleep 2
 adb shell input swipe $((W/2)) $((H*2/5)) $((W/2)) $((H*2/5)) 2500; sleep 1.5
 adb shell input keyevent KEYCODE_BACK; sleep 2.5
